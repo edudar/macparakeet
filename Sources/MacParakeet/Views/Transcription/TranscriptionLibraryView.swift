@@ -335,7 +335,8 @@ struct TranscriptionLibraryView: View {
                     columns: [
                         GridItem(
                             .adaptive(minimum: DesignSystem.Layout.thumbnailCardMinWidth),
-                            spacing: DesignSystem.Spacing.md)
+                            spacing: DesignSystem.Spacing.md,
+                            alignment: .top)
                     ],
                     spacing: DesignSystem.Spacing.md
                 ) {
