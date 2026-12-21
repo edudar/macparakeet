@@ -173,8 +173,8 @@ final class UnifiedEdgePillController {
     private var globalMouseMonitor: Any?
     private var collapseHoverTask: Task<Void, Never>?
     private var screenFollowTask: Task<Void, Never>?
-    private var isTemporarilyHiddenForQuit = false
-    private var wantsPersistentVisibility = false
+    private(set) var isTemporarilyHiddenForQuit = false
+    private(set) var wantsPersistentVisibility = false
 
     /// Frame of the monitor the pill is currently anchored to.
     private(set) var currentScreenFrame: NSRect?

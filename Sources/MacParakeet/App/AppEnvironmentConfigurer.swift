@@ -566,21 +566,22 @@ final class AppEnvironmentConfigurer {
             hotkeyCoordinator.suspend()
         }
         hotkeyCoordinator.setupAllHotkeys()
-        unifiedEdgePillController.updateIdleButtonVisibility(
-            showsDictation: settingsViewModel.showIdlePill,
-            showsMeeting: settingsViewModel.showMeetingRecordingPill
+        let floatingPillPlan = AppDelegate.resolveFloatingPillVisibility(
+            style: settingsViewModel.floatingPillStyle,
+            showIdlePill: settingsViewModel.showIdlePill,
+            showMeetingRecordingPill: settingsViewModel.showMeetingRecordingPill
         )
-        switch settingsViewModel.floatingPillStyle {
-        case .unified:
-            if settingsViewModel.showIdlePill || settingsViewModel.showMeetingRecordingPill {
-                unifiedEdgePillController.showPersistent()
-            } else {
-                unifiedEdgePillController.hidePersistent()
-            }
-        case .standard:
-            if settingsViewModel.showIdlePill {
-                dictationCoordinator.showIdlePill()
-            }
+        unifiedEdgePillController.updateIdleButtonVisibility(
+            showsDictation: floatingPillPlan.showsUnifiedDictationButton,
+            showsMeeting: floatingPillPlan.showsUnifiedMeetingButton
+        )
+        if floatingPillPlan.showUnifiedPersistent {
+            unifiedEdgePillController.showPersistent()
+        } else {
+            unifiedEdgePillController.hidePersistent(onlyIfIdle: floatingPillPlan.hideUnifiedOnlyIfIdle)
+        }
+        if floatingPillPlan.showStandardIdlePill {
+            dictationCoordinator.showIdlePill()
         }
 
         // Calendar auto-start (ADR-017 Phases 1 + 2 — reminders +

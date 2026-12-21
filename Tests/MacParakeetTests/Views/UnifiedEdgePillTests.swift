@@ -249,4 +249,65 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertFalse(controller.viewModel.hasAnyIdleActionButton)
         XCTAssertEqual(controller.currentActiveHitRect().width, 68)
     }
+
+    func testHidePersistentOnlyIfIdlePreservesActiveSessionsAndClearsPersistence() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let dictationVM = DictationOverlayViewModel()
+        let dictationAdapter = controller.makeDictationOverlayAdapter(for: dictationVM)
+
+        controller.showPersistent()
+        XCTAssertTrue(controller.wantsPersistentVisibility)
+
+        dictationVM.state = .recording
+        dictationAdapter.show()
+        controller.viewModel.isHovered = true
+
+        // Turning off both toggles mid-dictation clears persistence without tearing down dictation.
+        controller.hidePersistent(onlyIfIdle: true)
+        XCTAssertFalse(controller.wantsPersistentVisibility)
+        XCTAssertEqual(controller.viewModel.surfaceMode, .dictation)
+        XCTAssertTrue(controller.viewModel.isHovered)
+
+        // Detaching dictation once finished resets hover and returns to non-persistent idle.
+        dictationAdapter.hide()
+        XCTAssertNil(controller.viewModel.dictationViewModel)
+        XCTAssertFalse(controller.viewModel.isHovered)
+        XCTAssertFalse(controller.wantsPersistentVisibility)
+    }
+
+    func testMeetingHideWithPreserveFrameDetachesUnlessHiddenForQuit() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let meetingAdapter = controller.makeMeetingPillAdapter()
+
+        meetingVM.state = .recording
+        meetingAdapter.show()
+        XCTAssertTrue(controller.viewModel.isMeetingActive)
+
+        // Turning off "Show floating meeting controls" mid-meeting calls
+        // hide(preserveFrameForNextShow: true) while NOT in a quit alert.
+        meetingAdapter.hide(preserveFrameForNextShow: true)
+        XCTAssertFalse(controller.viewModel.isMeetingActive)
+        XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
+
+        // During a quit alert, dismissForQuit() sets isTemporarilyHiddenForQuit
+        // so hide(preserveFrameForNextShow: true) preserves active meeting state.
+        meetingAdapter.show()
+        XCTAssertTrue(controller.viewModel.isMeetingActive)
+        controller.dismissForQuit()
+        XCTAssertTrue(controller.isTemporarilyHiddenForQuit)
+        meetingAdapter.hide(preserveFrameForNextShow: true)
+        XCTAssertTrue(controller.viewModel.isMeetingActive)
+
+        controller.restoreAfterQuit()
+        XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
+        XCTAssertTrue(controller.viewModel.isMeetingActive)
+    }
 }

@@ -1039,26 +1039,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarCoordinator.invokeTranscribeYouTubeFlow()
     }
 
-    private func syncFloatingPillVisibility() {
-        unifiedEdgePillController?.updateIdleButtonVisibility(
-            showsDictation: settingsViewModel.showIdlePill,
-            showsMeeting: settingsViewModel.showMeetingRecordingPill
-        )
-        switch settingsViewModel.floatingPillStyle {
+    struct FloatingPillVisibilityPlan: Equatable {
+        let showsUnifiedDictationButton: Bool
+        let showsUnifiedMeetingButton: Bool
+        let showUnifiedPersistent: Bool
+        let hideUnifiedOnlyIfIdle: Bool
+        let showStandardIdlePill: Bool
+    }
+
+    static func resolveFloatingPillVisibility(
+        style: FloatingPillStyle,
+        showIdlePill: Bool,
+        showMeetingRecordingPill: Bool
+    ) -> FloatingPillVisibilityPlan {
+        switch style {
         case .unified:
-            dictationFlowCoordinator?.hideIdlePill()
-            if settingsViewModel.showIdlePill || settingsViewModel.showMeetingRecordingPill {
-                unifiedEdgePillController?.showPersistent()
-            } else {
-                unifiedEdgePillController?.hidePersistent(onlyIfIdle: true)
-            }
+            let anyButtonVisible = showIdlePill || showMeetingRecordingPill
+            return FloatingPillVisibilityPlan(
+                showsUnifiedDictationButton: showIdlePill,
+                showsUnifiedMeetingButton: showMeetingRecordingPill,
+                showUnifiedPersistent: anyButtonVisible,
+                hideUnifiedOnlyIfIdle: !anyButtonVisible,
+                showStandardIdlePill: false
+            )
         case .standard:
-            unifiedEdgePillController?.hidePersistent()
-            if settingsViewModel.showIdlePill {
-                dictationFlowCoordinator?.showIdlePill()
-            } else {
-                dictationFlowCoordinator?.hideIdlePill()
-            }
+            return FloatingPillVisibilityPlan(
+                showsUnifiedDictationButton: showIdlePill,
+                showsUnifiedMeetingButton: showMeetingRecordingPill,
+                showUnifiedPersistent: false,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: showIdlePill
+            )
+        }
+    }
+
+    private func syncFloatingPillVisibility() {
+        let plan = Self.resolveFloatingPillVisibility(
+            style: settingsViewModel.floatingPillStyle,
+            showIdlePill: settingsViewModel.showIdlePill,
+            showMeetingRecordingPill: settingsViewModel.showMeetingRecordingPill
+        )
+        unifiedEdgePillController?.updateIdleButtonVisibility(
+            showsDictation: plan.showsUnifiedDictationButton,
+            showsMeeting: plan.showsUnifiedMeetingButton
+        )
+        if plan.showUnifiedPersistent {
+            unifiedEdgePillController?.showPersistent()
+        } else {
+            unifiedEdgePillController?.hidePersistent(onlyIfIdle: plan.hideUnifiedOnlyIfIdle)
+        }
+        if plan.showStandardIdlePill {
+            dictationFlowCoordinator?.showIdlePill()
+        } else {
+            dictationFlowCoordinator?.hideIdlePill()
         }
     }
 
