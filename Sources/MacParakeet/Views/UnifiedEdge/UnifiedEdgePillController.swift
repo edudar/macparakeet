@@ -592,8 +592,13 @@ final class UnifiedEdgePillController {
                 width = viewModel.idleExpandedHitWidth
                 height = 64
             case .dictation:
-                width = 254
-                height = 124
+                if case .cancelled = viewModel.dictationViewModel?.state {
+                    width = 156
+                    height = 64
+                } else {
+                    width = 254
+                    height = 124
+                }
             case .meeting:
                 if viewModel.isMeetingControlsExpanded {
                     width = 216

@@ -123,6 +123,12 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertTrue(controller.viewModel.isSlidOut)
         XCTAssertEqual(controller.currentActiveHitRect().width, 254)
 
+        // Cancelling shrinks the drawer to match the compact Undo button.
+        dictationVM.state = .cancelled(timeRemaining: 5)
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 156)
+        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+
         // Pressing stop transitions to processing/success and stops pulsing blue.
         dictationVM.state = .processing
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)

@@ -167,6 +167,10 @@ struct UnifiedEdgePillView: View {
             reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85),
             value: viewModel.isCompactMeetingMark
         )
+        .animation(
+            reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85),
+            value: viewModel.dictationViewModel?.pillStateKey
+        )
     }
 
     @ViewBuilder
@@ -507,6 +511,17 @@ private struct MeetingEdgeActionsView: View {
     let onPauseToggle: () -> Void
     let onStop: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmingStop = false
+    @State private var stopCountdownProgress: CGFloat = 1.0
+    @State private var revertStopTask: Task<Void, Never>?
+
+    private static let confirmationDurationSeconds: Double = 3
+    private static let buttonRowHeight: CGFloat = 30
+    /// Always-dark surface error red (matches `DesignSystem.Colors.errorRed` dark
+    /// variant) so "End now" stays legible on the dark edge capsule in Light Mode too.
+    private static let confirmRed = Color(red: 0.97, green: 0.44, blue: 0.44)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -522,43 +537,105 @@ private struct MeetingEdgeActionsView: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(spacing: 8) {
-                EdgeCircularIconButton(
-                    systemImage: "sidebar.right",
-                    accessibilityLabel: "Open meeting panel",
-                    tooltip: "Open Meeting Panel",
-                    accentTint: .white.opacity(0.90),
-                    size: 30,
-                    action: onOpenPanel
-                )
+            Group {
+                if confirmingStop {
+                    Button {
+                        revertStopTask?.cancel()
+                        revertStopTask = nil
+                        confirmingStop = false
+                        onStop()
+                    } label: {
+                        Text("End now")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Self.confirmRed)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.08))
+                                    .overlay(
+                                        GeometryReader { geo in
+                                            Capsule()
+                                                .fill(Color.red.opacity(0.30))
+                                                .frame(width: geo.size.width * stopCountdownProgress)
+                                        }
+                                        .clipShape(Capsule())
+                                    )
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(Self.confirmRed.opacity(0.55), lineWidth: 0.75)
+                                    )
+                            )
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(EdgeOrbPressButtonStyle())
+                    .help("End recording now")
+                    .accessibilityLabel("Confirm ending recording")
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+                } else {
+                    HStack(spacing: 8) {
+                        EdgeCircularIconButton(
+                            systemImage: "sidebar.right",
+                            accessibilityLabel: "Open meeting panel",
+                            tooltip: "Open Meeting Panel",
+                            accentTint: .white.opacity(0.90),
+                            size: 30,
+                            action: onOpenPanel
+                        )
 
-                if viewModel.canTogglePause {
-                    EdgeCircularIconButton(
-                        systemImage: viewModel.isPaused ? "play" : "pause",
-                        accessibilityLabel: viewModel.isPaused ? "Resume meeting recording" : "Pause meeting recording",
-                        tooltip: viewModel.isPaused ? "Resume" : "Pause",
-                        accentTint: .white.opacity(0.90),
-                        size: 30,
-                        action: onPauseToggle
-                    )
+                        if viewModel.canTogglePause {
+                            EdgeCircularIconButton(
+                                systemImage: viewModel.isPaused ? "play" : "pause",
+                                accessibilityLabel: viewModel.isPaused ? "Resume meeting recording" : "Pause meeting recording",
+                                tooltip: viewModel.isPaused ? "Resume" : "Pause",
+                                accentTint: .white.opacity(0.90),
+                                size: 30,
+                                action: onPauseToggle
+                            )
+                        }
+
+                        EdgeCircularIconButton(
+                            systemImage: "stop.fill",
+                            accessibilityLabel: "End and transcribe meeting",
+                            tooltip: "End & Transcribe",
+                            accentTint: .white,
+                            fillColor: Color.red.opacity(0.82),
+                            ringColor: Color.red.opacity(0.95),
+                            size: 30,
+                            action: beginStopConfirmation
+                        )
+                    }
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
                 }
-
-                EdgeCircularIconButton(
-                    systemImage: "stop.fill",
-                    accessibilityLabel: "End and transcribe meeting",
-                    tooltip: "End & Transcribe",
-                    accentTint: .white,
-                    fillColor: Color.red.opacity(0.82),
-                    ringColor: Color.red.opacity(0.95),
-                    size: 30,
-                    action: onStop
-                )
             }
+            .frame(height: Self.buttonRowHeight)
         }
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 10)
         .frame(width: 140)
+        .onDisappear {
+            revertStopTask?.cancel()
+            revertStopTask = nil
+            confirmingStop = false
+        }
+    }
+
+    private func beginStopConfirmation() {
+        stopCountdownProgress = 1.0
+        withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.25, dampingFraction: 0.8)) {
+            confirmingStop = true
+        }
+        withAnimation(.linear(duration: Self.confirmationDurationSeconds)) {
+            stopCountdownProgress = 0
+        }
+        revertStopTask?.cancel()
+        revertStopTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.confirmationDurationSeconds))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                confirmingStop = false
+            }
+        }
     }
 
     private var statusText: String {
@@ -658,18 +735,7 @@ private struct DictationEdgeContentView: View {
                 }
 
             case .cancelled:
-                HStack(spacing: 8) {
-                    Text("Cancelled (\(Int(ceil(viewModel.cancelTimeRemaining)))s)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.85))
-                    Spacer(minLength: 4)
-                    Button("Undo") {
-                        viewModel.onUndo?()
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.cyan)
-                    .buttonStyle(.plain)
-                }
+                DictationEdgeUndoButton(viewModel: viewModel)
 
             case .success:
                 HStack(spacing: 7) {
@@ -714,7 +780,12 @@ private struct DictationEdgeContentView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .frame(width: 236, alignment: .leading)
+        .frame(width: isCancelled ? 140 : 236, alignment: .leading)
+    }
+
+    private var isCancelled: Bool {
+        if case .cancelled = viewModel.state { return true }
+        return false
     }
 
     private var processingLabel: String {
@@ -730,6 +801,62 @@ private struct DictationEdgeContentView: View {
             return "Model load failed"
         case nil:
             return "Transcribing…"
+        }
+    }
+}
+
+/// Draining countdown capsule button for dictation cancel Undo, matching the
+/// meeting tab's "End now" confirmation button style.
+private struct DictationEdgeUndoButton: View {
+    @Bindable var viewModel: DictationOverlayViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var countdownProgress: CGFloat = 1.0
+
+    private static let buttonHeight: CGFloat = 30
+
+    private var currentFraction: CGFloat {
+        let duration = max(viewModel.cancelCountdownDuration, 1.0)
+        return min(max(CGFloat(viewModel.cancelTimeRemaining / duration), 0), 1)
+    }
+
+    var body: some View {
+        Button {
+            viewModel.onUndo?()
+        } label: {
+            Text("Undo")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.cyan)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .overlay(
+                            GeometryReader { geo in
+                                Capsule()
+                                    .fill(Color.cyan.opacity(0.28))
+                                    .frame(
+                                        width: geo.size.width * (reduceMotion ? currentFraction : countdownProgress)
+                                    )
+                            }
+                            .clipShape(Capsule())
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.cyan.opacity(0.55), lineWidth: 0.75)
+                        )
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(EdgeOrbPressButtonStyle())
+        .frame(height: Self.buttonHeight)
+        .help("Undo cancel")
+        .accessibilityLabel("Undo cancel dictation, \(Int(ceil(viewModel.cancelTimeRemaining))) seconds remaining")
+        .onAppear {
+            countdownProgress = currentFraction
+            guard !reduceMotion, viewModel.cancelTimeRemaining > 0 else { return }
+            withAnimation(.linear(duration: viewModel.cancelTimeRemaining)) {
+                countdownProgress = 0
+            }
         }
     }
 }
