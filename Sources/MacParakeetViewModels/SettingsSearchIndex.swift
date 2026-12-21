@@ -898,6 +898,17 @@ public enum SettingsSearchIndex {
             cardAnchor: "system.appearance"
         ),
         SettingsSearchEntry(
+            id: "system.appearance.floatingPills",
+            tab: .system,
+            title: "Floating pills",
+            subtitle: "in Appearance",
+            keywords: [
+                "pill", "pills", "unified pill", "standard pill", "edge pill",
+                "dictation pill", "meeting pill", "floating", "overlay",
+            ],
+            cardAnchor: "system.appearance"
+        ),
+        SettingsSearchEntry(
             id: "system.appearance.discover",
             tab: .system,
             title: "Show Discover in the sidebar",

@@ -124,6 +124,16 @@ public final class SettingsViewModel {
             Telemetry.send(.settingChanged(setting: .hidePill, value: Self.settingValue(!showIdlePill)))
         }
     }
+    public var floatingPillStyle: FloatingPillStyle {
+        didSet {
+            guard floatingPillStyle != oldValue else { return }
+            defaults.set(
+                floatingPillStyle.rawValue,
+                forKey: UserDefaultsAppRuntimePreferences.floatingPillStyleKey
+            )
+            NotificationCenter.default.post(name: .macParakeetFloatingPillStyleDidChange, object: nil)
+        }
+    }
     public var dictationOverlayPlacement: DictationOverlayPlacement {
         didSet {
             guard dictationOverlayPlacement != oldValue else { return }
@@ -1085,6 +1095,7 @@ public final class SettingsViewModel {
         }
         appAppearanceMode = AppPreferences.appearanceMode(defaults: defaults)
         showIdlePill = defaults.object(forKey: UserDefaultsAppRuntimePreferences.showIdlePillKey) as? Bool ?? true
+        floatingPillStyle = FloatingPillStyle.current(defaults: defaults)
         dictationOverlayPlacement = DictationOverlayPlacement.current(defaults: defaults)
         showDiscover = defaults.object(forKey: UserDefaultsAppRuntimePreferences.showDiscoverKey) as? Bool ?? true
         telemetryEnabled = AppPreferences.isTelemetryEnabled(defaults: defaults)

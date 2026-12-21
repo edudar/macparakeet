@@ -194,6 +194,37 @@ public enum MeetingAudioRetention: Hashable, Sendable, Equatable {
     }
 }
 
+public enum FloatingPillStyle: String, CaseIterable, Hashable, Sendable, Equatable {
+    case unified
+    case standard
+
+    public var displayTitle: String {
+        switch self {
+        case .unified:
+            return "Unified"
+        case .standard:
+            return "Standard"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .unified:
+            return "Single floating pill on the right edge for both dictation and meetings."
+        case .standard:
+            return "Separate floating pills for dictation and meeting recording."
+        }
+    }
+
+    public static func current(defaults: UserDefaults = .standard) -> FloatingPillStyle {
+        guard let raw = defaults.string(forKey: UserDefaultsAppRuntimePreferences.floatingPillStyleKey),
+              let style = FloatingPillStyle(rawValue: raw) else {
+            return .unified
+        }
+        return style
+    }
+}
+
 public enum DictationInsertionStyle: String, CaseIterable, Hashable, Sendable, Equatable {
     case sentence
     case inline
@@ -495,6 +526,7 @@ public enum VoiceReturnTriggerPhrases: Sendable {
 public final class UserDefaultsAppRuntimePreferences: AppRuntimePreferencesProtocol, @unchecked Sendable {
     public static let defaultVoiceReturnTrigger = VoiceReturnTriggerPhrases.defaultTrigger
     public static let showIdlePillKey = "showIdlePill"
+    public static let floatingPillStyleKey = "floatingPillStyle"
     public static let dictationOverlayPlacementKey = "dictationOverlayPlacement"
     public static let showDiscoverKey = "showDiscover"
     public static let showMeetingRecordingPillKey = "showMeetingRecordingPill"

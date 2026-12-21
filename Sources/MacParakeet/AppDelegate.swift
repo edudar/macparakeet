@@ -393,6 +393,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         onShowIdlePillChanged: { [weak self] in
             self?.handleShowIdlePillChange()
         },
+        onFloatingPillStyleChanged: { [weak self] in
+            self?.handleFloatingPillStyleChange()
+        },
         onShowDiscoverChanged: { [weak self] in
             self?.setupDiscoverContent()
         },
@@ -1036,15 +1039,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarCoordinator.invokeTranscribeYouTubeFlow()
     }
 
-    private func handleShowIdlePillChange() {
-        if settingsViewModel.showIdlePill {
-            unifiedEdgePillController?.showPersistent()
-        } else {
+    private func syncFloatingPillVisibility() {
+        unifiedEdgePillController?.updateIdleButtonVisibility(
+            showsDictation: settingsViewModel.showIdlePill,
+            showsMeeting: settingsViewModel.showMeetingRecordingPill
+        )
+        switch settingsViewModel.floatingPillStyle {
+        case .unified:
+            dictationFlowCoordinator?.hideIdlePill()
+            if settingsViewModel.showIdlePill || settingsViewModel.showMeetingRecordingPill {
+                unifiedEdgePillController?.showPersistent()
+            } else {
+                unifiedEdgePillController?.hidePersistent(onlyIfIdle: true)
+            }
+        case .standard:
             unifiedEdgePillController?.hidePersistent()
+            if settingsViewModel.showIdlePill {
+                dictationFlowCoordinator?.showIdlePill()
+            } else {
+                dictationFlowCoordinator?.hideIdlePill()
+            }
         }
     }
 
+    private func handleShowIdlePillChange() {
+        syncFloatingPillVisibility()
+    }
+
+    private func handleFloatingPillStyleChange() {
+        syncFloatingPillVisibility()
+    }
+
     private func handleShowMeetingRecordingPillChange() {
+        syncFloatingPillVisibility()
         meetingRecordingFlowCoordinator?.refreshFloatingPillVisibility()
     }
 
@@ -1277,7 +1304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !committedToQuit {
-            unifiedEdgePillController?.restoreAfterQuit()
+            if settingsViewModel.floatingPillStyle == .unified {
+                unifiedEdgePillController?.restoreAfterQuit()
+            }
             meetingRecordingFlowCoordinator?.restoreFloatingPillIfRecording()
         }
 

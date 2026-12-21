@@ -23,6 +23,8 @@ final class UnifiedEdgePillViewModel {
 
     var isHovered: Bool = false
     var isDragging: Bool = false
+    var showsDictationButton: Bool = true
+    var showsMeetingButton: Bool = true
     var dictationViewModel: DictationOverlayViewModel?
     let meetingViewModel: MeetingRecordingPillViewModel
     var isMeetingActive: Bool = false
@@ -44,11 +46,20 @@ final class UnifiedEdgePillViewModel {
         self.meetingViewModel = meetingViewModel
     }
 
+    var hasAnyIdleActionButton: Bool {
+        showsDictationButton || showsMeetingButton
+    }
+
+    var idleExpandedHitWidth: CGFloat {
+        let actionButtonCount = (showsDictationButton ? 1 : 0) + (showsMeetingButton ? 1 : 0)
+        return 68 + CGFloat(actionButtonCount) * 42
+    }
+
     var surfaceMode: SurfaceMode {
         if dictationViewModel != nil {
             return .dictation
         }
-        if isMeetingActive || meetingViewModel.state != .idle {
+        if isMeetingActive || (showsMeetingButton && meetingViewModel.state != .idle) {
             return .meeting
         }
         return (isHovered || isDragging) ? .idleExpanded : .idleDocked
@@ -257,22 +268,26 @@ struct UnifiedEdgePillView: View {
     /// size, shape, and minimalist hairline style of the Merkaba rosette.
     private var idleExpandedOrbBar: some View {
         HStack(spacing: 8) {
-            EdgeCircularIconButton(
-                systemImage: "mic",
-                accessibilityLabel: "Start Dictation",
-                tooltip: "Start Dictation",
-                accentTint: Color.white.opacity(0.88)
-            ) {
-                viewModel.onStartDictation?()
+            if viewModel.showsDictationButton {
+                EdgeCircularIconButton(
+                    systemImage: "mic",
+                    accessibilityLabel: "Start Dictation",
+                    tooltip: "Start Dictation",
+                    accentTint: Color.white.opacity(0.88)
+                ) {
+                    viewModel.onStartDictation?()
+                }
             }
 
-            EdgeCircularIconButton(
-                systemImage: "waveform",
-                accessibilityLabel: "Record Meeting",
-                tooltip: "Record Meeting",
-                accentTint: DesignSystem.Colors.accent.opacity(0.92)
-            ) {
-                viewModel.onStartMeeting?()
+            if viewModel.showsMeetingButton {
+                EdgeCircularIconButton(
+                    systemImage: "waveform",
+                    accessibilityLabel: "Record Meeting",
+                    tooltip: "Record Meeting",
+                    accentTint: DesignSystem.Colors.accent.opacity(0.92)
+                ) {
+                    viewModel.onStartMeeting?()
+                }
             }
 
             // Signature Merkaba anchor icon (matching 34×34 circular footprint).

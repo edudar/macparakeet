@@ -1,5 +1,6 @@
 import XCTest
 @testable import MacParakeet
+import MacParakeetCore
 import MacParakeetViewModels
 
 @MainActor
@@ -189,5 +190,63 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertFalse(controller.viewModel.isMeetingActive)
         XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+    }
+
+    func testFloatingPillStyleDefaultsPersistsAndPostsNotification() {
+        let defaults = makeIsolatedDefaults()
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .unified)
+
+        let settings = SettingsViewModel(defaults: defaults)
+        XCTAssertEqual(settings.floatingPillStyle, .unified)
+
+        let notificationExpectation = expectation(
+            forNotification: .macParakeetFloatingPillStyleDidChange,
+            object: nil
+        )
+        settings.floatingPillStyle = .standard
+        wait(for: [notificationExpectation], timeout: 1.0)
+
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .standard)
+        let reloaded = SettingsViewModel(defaults: defaults)
+        XCTAssertEqual(reloaded.floatingPillStyle, .standard)
+    }
+
+    func testFloatingPillStyleIsIndexedInSettingsSearch() {
+        let unifiedMatches = SettingsSearchIndex.matches("unified pill")
+        XCTAssertTrue(unifiedMatches.contains(where: { $0.id == "system.appearance.floatingPills" }))
+
+        let standardMatches = SettingsSearchIndex.matches("standard pill")
+        XCTAssertTrue(standardMatches.contains(where: { $0.id == "system.appearance.floatingPills" }))
+    }
+
+    func testUnifiedIdleButtonVisibilityAdjustsHitWidthAndMeetingSurface() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        controller.viewModel.isHovered = true
+
+        XCTAssertEqual(controller.currentActiveHitRect().width, 152)
+
+        // Hide dictation button only -> 1 action orb + Merkaba orb (110pt)
+        controller.updateIdleButtonVisibility(showsDictation: false, showsMeeting: true)
+        XCTAssertTrue(controller.viewModel.hasAnyIdleActionButton)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 110)
+
+        // Hide meeting button only -> 1 action orb + Merkaba orb (110pt)
+        controller.updateIdleButtonVisibility(showsDictation: true, showsMeeting: false)
+        XCTAssertTrue(controller.viewModel.hasAnyIdleActionButton)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 110)
+
+        // When floating meeting controls are off, shared meetingVM state alone
+        // should not hijack the unified pill into meeting mode.
+        meetingVM.state = .recording
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleExpanded)
+
+        // Hide both -> no idle action buttons (pill stays hidden when idle).
+        controller.updateIdleButtonVisibility(showsDictation: false, showsMeeting: false)
+        XCTAssertFalse(controller.viewModel.hasAnyIdleActionButton)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
     }
 }

@@ -201,14 +201,22 @@ final class UnifiedEdgePillController {
         }
     }
 
+    func updateIdleButtonVisibility(showsDictation: Bool, showsMeeting: Bool) {
+        viewModel.showsDictationButton = showsDictation
+        viewModel.showsMeetingButton = showsMeeting
+    }
+
     func showPersistent() {
         wantsPersistentVisibility = true
         guard !isTemporarilyHiddenForQuit else { return }
         ensurePanelVisible()
     }
 
-    func hidePersistent() {
+    func hidePersistent(onlyIfIdle: Bool = false) {
         wantsPersistentVisibility = false
+        if onlyIfIdle, viewModel.dictationViewModel != nil || viewModel.isMeetingActive {
+            return
+        }
         collapseHoverTask?.cancel()
         collapseHoverTask = nil
         screenFollowTask?.cancel()
@@ -304,7 +312,7 @@ final class UnifiedEdgePillController {
     fileprivate func detachDictation(_ overlayViewModel: DictationOverlayViewModel) {
         guard viewModel.dictationViewModel === overlayViewModel else { return }
         viewModel.dictationViewModel = nil
-        // Persistent by design: keep the edge pill docked instead of hiding the panel.
+        teardownPanelIfNotPersistentAndIdle()
     }
 
     fileprivate func attachMeeting() {
@@ -317,13 +325,24 @@ final class UnifiedEdgePillController {
     }
 
     fileprivate func detachMeeting(preserveForQuit: Bool) {
-        if preserveForQuit {
-            dismissForQuit()
+        if preserveForQuit && isTemporarilyHiddenForQuit {
             return
         }
         viewModel.isMeetingActive = false
         viewModel.meetingStateRevision &+= 1
-        // Persistent by design: keep the edge pill docked instead of hiding the panel.
+        teardownPanelIfNotPersistentAndIdle()
+    }
+
+    private func teardownPanelIfNotPersistentAndIdle() {
+        guard !wantsPersistentVisibility,
+              viewModel.dictationViewModel == nil,
+              !viewModel.isMeetingActive else { return }
+        collapseHoverTask?.cancel()
+        collapseHoverTask = nil
+        screenFollowTask?.cancel()
+        screenFollowTask = nil
+        viewModel.isHovered = false
+        teardownPanel()
     }
 
     fileprivate func refreshMeetingState() {
@@ -570,7 +589,7 @@ final class UnifiedEdgePillController {
         } else {
             switch viewModel.surfaceMode {
             case .idleDocked, .idleExpanded:
-                width = 152
+                width = viewModel.idleExpandedHitWidth
                 height = 64
             case .dictation:
                 width = 254
@@ -623,9 +642,15 @@ final class UnifiedEdgePillController {
     }
 
     private func addIdleMenuItems(to menu: NSMenu, target: EdgePillMenuDelegate) {
-        menu.addItem(makeMenuItem(title: "Start Dictation", symbol: "mic", actionKey: "dictate", target: target))
-        menu.addItem(makeMenuItem(title: "Record Meeting", symbol: "waveform", actionKey: "meeting", target: target))
-        menu.addItem(.separator())
+        if viewModel.showsDictationButton {
+            menu.addItem(makeMenuItem(title: "Start Dictation", symbol: "mic", actionKey: "dictate", target: target))
+        }
+        if viewModel.showsMeetingButton {
+            menu.addItem(makeMenuItem(title: "Record Meeting", symbol: "waveform", actionKey: "meeting", target: target))
+        }
+        if viewModel.hasAnyIdleActionButton {
+            menu.addItem(.separator())
+        }
         menu.addItem(makeMenuItem(title: "Open MacParakeet", symbol: "bird", actionKey: "openApp", target: target))
     }
 

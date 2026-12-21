@@ -368,10 +368,15 @@ final class AppEnvironmentConfigurer {
             permissionService: env.permissionService,
             focusedAppContextService: env.focusedAppContextService,
             mediaPauseCoordinator: mediaPauseCoordinator,
-            overlayControllerFactory: { overlayVM in
-                unifiedEdgePillController.makeDictationOverlayAdapter(for: overlayVM)
+            overlayControllerFactory: { [weak settingsViewModel] overlayVM in
+                if (settingsViewModel?.floatingPillStyle ?? .unified) == .unified {
+                    return unifiedEdgePillController.makeDictationOverlayAdapter(for: overlayVM)
+                }
+                return DictationOverlayController(viewModel: overlayVM)
             },
-            shouldSuppressIdlePill: { true },
+            shouldSuppressIdlePill: { [weak settingsViewModel] in
+                (settingsViewModel?.floatingPillStyle ?? .unified) == .unified
+            },
             // Gate every dictation start (hotkey *and* idle-pill click) while
             // onboarding is up, except for the practice box once the model is
             // ready and the user has clicked it.
@@ -419,8 +424,11 @@ final class AppEnvironmentConfigurer {
             },
             llmService: hasLLMConfig ? env.llmService : nil,
             pillViewModel: meetingPillViewModel,
-            pillControllerFactory: { _ in
-                unifiedEdgePillController.makeMeetingPillAdapter()
+            pillControllerFactory: { [weak settingsViewModel] pillVM in
+                if (settingsViewModel?.floatingPillStyle ?? .unified) == .unified {
+                    return unifiedEdgePillController.makeMeetingPillAdapter()
+                }
+                return MeetingRecordingPillController(viewModel: pillVM)
             },
             meetingRecordingSettlement: env.meetingRecordingSettlement,
             finalizationOwnershipClaimer: env.meetingRecordingLockFileStore,
@@ -558,8 +566,21 @@ final class AppEnvironmentConfigurer {
             hotkeyCoordinator.suspend()
         }
         hotkeyCoordinator.setupAllHotkeys()
-        if settingsViewModel.showIdlePill {
-            unifiedEdgePillController.showPersistent()
+        unifiedEdgePillController.updateIdleButtonVisibility(
+            showsDictation: settingsViewModel.showIdlePill,
+            showsMeeting: settingsViewModel.showMeetingRecordingPill
+        )
+        switch settingsViewModel.floatingPillStyle {
+        case .unified:
+            if settingsViewModel.showIdlePill || settingsViewModel.showMeetingRecordingPill {
+                unifiedEdgePillController.showPersistent()
+            } else {
+                unifiedEdgePillController.hidePersistent()
+            }
+        case .standard:
+            if settingsViewModel.showIdlePill {
+                dictationCoordinator.showIdlePill()
+            }
         }
 
         // Calendar auto-start (ADR-017 Phases 1 + 2 — reminders +
