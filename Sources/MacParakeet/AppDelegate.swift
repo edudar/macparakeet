@@ -1088,7 +1088,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             unifiedEdgePillController?.hidePersistent(onlyIfIdle: plan.hideUnifiedOnlyIfIdle)
         }
-        if plan.showStandardIdlePill {
+        if plan.showStandardIdlePill && meetingRecordingFlowCoordinator?.isMeetingRecordingActive != true {
             dictationFlowCoordinator?.showIdlePill()
         } else {
             dictationFlowCoordinator?.hideIdlePill()
@@ -1100,6 +1100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleFloatingPillStyleChange() {
+        dictationFlowCoordinator?.rebindActiveOverlayController()
+        meetingRecordingFlowCoordinator?.rebindFloatingPillController()
         syncFloatingPillVisibility()
     }
 
@@ -1337,9 +1339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !committedToQuit {
-            if settingsViewModel.floatingPillStyle == .unified {
-                unifiedEdgePillController?.restoreAfterQuit()
-            }
+            unifiedEdgePillController?.restoreAfterQuit()
             meetingRecordingFlowCoordinator?.restoreFloatingPillIfRecording()
         }
 

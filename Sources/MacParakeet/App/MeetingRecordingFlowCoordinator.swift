@@ -496,6 +496,44 @@ final class MeetingRecordingFlowCoordinator {
         }
     }
 
+    /// Rebuilds the active meeting pill controller when `floatingPillStyle`
+    /// switches between Standard and Unified mid-session so the meeting pill
+    /// neither disappears nor duplicates.
+    func rebindFloatingPillController() {
+        guard let oldController = pillController else { return }
+        oldController.hide(preserveFrameForNextShow: false)
+        let newController = pillControllerFactory(pillViewModel)
+        bindPillControllerCallbacks(newController)
+        pillController = newController
+        if isMeetingRecordingActive || pillViewModel.state != .idle {
+            if shouldShowFloatingMeetingPill() {
+                newController.show()
+                newController.refreshState()
+            } else {
+                newController.hide(preserveFrameForNextShow: true)
+            }
+        }
+    }
+
+    private func bindPillControllerCallbacks(_ controller: any MeetingRecordingPillControlling) {
+        controller.onClick = { [weak self] in
+            self?.showMeetingPanel()
+        }
+        controller.onStopRecording = { [weak self] in
+            self?.stopRecording(trigger: .manual)
+        }
+        controller.onOpenApp = { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            self?.showMeetingPanel()
+        }
+        controller.onCancelRecording = { [weak self] in
+            self?.confirmAndCancelRecording()
+        }
+        controller.onPauseToggle = { [weak self] in
+            self?.togglePause()
+        }
+    }
+
     /// Calendar-driven entry point. Marks the next start as auto-start so
     /// telemetry distinguishes it and pre-names the recording with the
     /// event title, then enters the normal start flow. No-op if a recording
@@ -753,21 +791,8 @@ final class MeetingRecordingFlowCoordinator {
             if pillController == nil {
                 pillController = pillControllerFactory(vm)
             }
-            pillController?.onClick = { [weak self] in
-                self?.showMeetingPanel()
-            }
-            pillController?.onStopRecording = { [weak self] in
-                self?.stopRecording(trigger: .manual)
-            }
-            pillController?.onOpenApp = { [weak self] in
-                NSApp.activate(ignoringOtherApps: true)
-                self?.showMeetingPanel()
-            }
-            pillController?.onCancelRecording = { [weak self] in
-                self?.confirmAndCancelRecording()
-            }
-            pillController?.onPauseToggle = { [weak self] in
-                self?.togglePause()
+            if let pillController {
+                bindPillControllerCallbacks(pillController)
             }
             if panelController == nil {
                 let controller = MeetingRecordingPanelController(viewModel: panelVM)

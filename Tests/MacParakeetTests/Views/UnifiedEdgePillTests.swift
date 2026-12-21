@@ -194,21 +194,21 @@ final class UnifiedEdgePillTests: XCTestCase {
 
     func testFloatingPillStyleDefaultsPersistsAndPostsNotification() {
         let defaults = makeIsolatedDefaults()
-        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .unified)
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .standard)
 
         let settings = SettingsViewModel(defaults: defaults)
-        XCTAssertEqual(settings.floatingPillStyle, .unified)
+        XCTAssertEqual(settings.floatingPillStyle, .standard)
 
         let notificationExpectation = expectation(
             forNotification: .macParakeetFloatingPillStyleDidChange,
             object: nil
         )
-        settings.floatingPillStyle = .standard
+        settings.floatingPillStyle = .unified
         wait(for: [notificationExpectation], timeout: 1.0)
 
-        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .standard)
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .unified)
         let reloaded = SettingsViewModel(defaults: defaults)
-        XCTAssertEqual(reloaded.floatingPillStyle, .standard)
+        XCTAssertEqual(reloaded.floatingPillStyle, .unified)
     }
 
     func testFloatingPillStyleIsIndexedInSettingsSearch() {
@@ -309,5 +309,27 @@ final class UnifiedEdgePillTests: XCTestCase {
         controller.restoreAfterQuit()
         XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
         XCTAssertTrue(controller.viewModel.isMeetingActive)
+    }
+
+    func testRestoreAfterQuitClearsFlagEvenWhenUnifiedPillIsNotPersistent() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+
+        // Simulates cancelling a quit alert while in Standard mode (unified pill
+        // is neither persistent nor active) and later switching to Unified mode.
+        XCTAssertFalse(controller.wantsPersistentVisibility)
+        controller.dismissForQuit()
+        XCTAssertTrue(controller.isTemporarilyHiddenForQuit)
+
+        controller.restoreAfterQuit()
+        XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
+        XCTAssertFalse(controller.wantsPersistentVisibility)
+
+        controller.showPersistent()
+        XCTAssertTrue(controller.wantsPersistentVisibility)
+        XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
     }
 }

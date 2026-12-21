@@ -60,7 +60,7 @@ final class AppSettingsObserverCoordinator {
         onMenuBarOnlyModeChanged: @escaping () -> Void,
         onMenuBarIconVisibilityChanged: @escaping () -> Void,
         onShowIdlePillChanged: @escaping () -> Void,
-        onFloatingPillStyleChanged: @escaping () -> Void = {},
+        onFloatingPillStyleChanged: @escaping () -> Void,
         onShowDiscoverChanged: @escaping () -> Void,
         onShowMeetingRecordingPillChanged: @escaping () -> Void,
         onInstantDictationChanged: @escaping () -> Void,

@@ -467,6 +467,14 @@ final class DictationFlowCoordinator {
         idlePillController = nil
     }
 
+    func rebindActiveOverlayController() {
+        guard let vm = overlayViewModel, overlayController != nil else { return }
+        overlayController?.hide()
+        let controller = overlayControllerFactory(vm)
+        controller.show()
+        overlayController = controller
+    }
+
     func showReadyPill() {
         sendEvent(.readyPillRequested)
     }

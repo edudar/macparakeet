@@ -369,13 +369,13 @@ final class AppEnvironmentConfigurer {
             focusedAppContextService: env.focusedAppContextService,
             mediaPauseCoordinator: mediaPauseCoordinator,
             overlayControllerFactory: { [weak settingsViewModel] overlayVM in
-                if (settingsViewModel?.floatingPillStyle ?? .unified) == .unified {
+                if (settingsViewModel?.floatingPillStyle ?? .standard) == .unified {
                     return unifiedEdgePillController.makeDictationOverlayAdapter(for: overlayVM)
                 }
                 return DictationOverlayController(viewModel: overlayVM)
             },
             shouldSuppressIdlePill: { [weak settingsViewModel] in
-                (settingsViewModel?.floatingPillStyle ?? .unified) == .unified
+                (settingsViewModel?.floatingPillStyle ?? .standard) == .unified
             },
             // Gate every dictation start (hotkey *and* idle-pill click) while
             // onboarding is up, except for the practice box once the model is
@@ -425,7 +425,7 @@ final class AppEnvironmentConfigurer {
             llmService: hasLLMConfig ? env.llmService : nil,
             pillViewModel: meetingPillViewModel,
             pillControllerFactory: { [weak settingsViewModel] pillVM in
-                if (settingsViewModel?.floatingPillStyle ?? .unified) == .unified {
+                if (settingsViewModel?.floatingPillStyle ?? .standard) == .unified {
                     return unifiedEdgePillController.makeMeetingPillAdapter()
                 }
                 return MeetingRecordingPillController(viewModel: pillVM)

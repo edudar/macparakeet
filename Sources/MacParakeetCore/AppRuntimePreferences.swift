@@ -195,31 +195,31 @@ public enum MeetingAudioRetention: Hashable, Sendable, Equatable {
 }
 
 public enum FloatingPillStyle: String, CaseIterable, Hashable, Sendable, Equatable {
-    case unified
     case standard
+    case unified
 
     public var displayTitle: String {
         switch self {
-        case .unified:
-            return "Unified"
         case .standard:
             return "Standard"
+        case .unified:
+            return "Unified"
         }
     }
 
     public var detail: String {
         switch self {
-        case .unified:
-            return "Single floating pill on the right edge for both dictation and meetings."
         case .standard:
             return "Separate floating pills for dictation and meeting recording."
+        case .unified:
+            return "Single floating pill on the right edge for both dictation and meetings."
         }
     }
 
     public static func current(defaults: UserDefaults = .standard) -> FloatingPillStyle {
         guard let raw = defaults.string(forKey: UserDefaultsAppRuntimePreferences.floatingPillStyleKey),
               let style = FloatingPillStyle(rawValue: raw) else {
-            return .unified
+            return .standard
         }
         return style
     }

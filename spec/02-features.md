@@ -855,6 +855,7 @@ Audio path is computed from ID by default. Files stored as WAV (16kHz mono). Use
 | Setting | Options | Default |
 |---------|---------|---------|
 | Launch at login | On / Off | Off |
+| Floating pills | Standard (separate dictation and meeting pills) / Unified (single right-edge pill for dictation and meetings; `floatingPillStyle`) | Standard |
 | Hide menu bar icon | On / Off; enabling it turns off Menu bar only mode and leaves the Dock available | Off |
 | Menu bar only mode | On / Off; enabling it turns off Hide menu bar icon and restores the menu bar icon; a persisted conflict is repaired on launch by restoring the icon | Off |
 | Push-to-talk hotkey | Bare modifiers, standalone keys, modifier+key chords, and modifier-only chords with overlap checks | Fn |
