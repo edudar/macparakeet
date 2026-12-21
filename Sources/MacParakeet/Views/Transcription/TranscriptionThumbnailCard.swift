@@ -26,6 +26,7 @@ struct TranscriptionThumbnailCard<MenuContent: View>: View {
                     .padding(8)
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .onHover { hovered = $0 }
         .animation(DesignSystem.Animation.hoverTransition, value: hovered)
@@ -37,6 +38,7 @@ struct TranscriptionThumbnailCard<MenuContent: View>: View {
                 thumbnailArea
                 infoArea
             }
+            .frame(maxHeight: .infinity, alignment: .top)
             .background(
                 RoundedRectangle(cornerRadius: DesignSystem.Layout.cardCornerRadius)
                     .fill(isSelected ? DesignSystem.Colors.accentLight : DesignSystem.Colors.cardBackground)
@@ -286,8 +288,7 @@ struct TranscriptionThumbnailCard<MenuContent: View>: View {
         }
         .padding(DesignSystem.Spacing.sm)
         .padding(.trailing, showsUnavailableAudioIndicator ? 36 : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 100, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var showsUnavailableAudioIndicator: Bool {

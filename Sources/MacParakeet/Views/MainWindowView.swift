@@ -107,7 +107,7 @@ struct MainWindowView: View {
                 List(selection: $state.selectedItem) {
                     Section {
                         ForEach(SidebarItem.primaryItems) { item in
-                            SidebarItemLabel(item: item)
+                            SidebarItemLabel(item: item, isSelected: state.selectedItem == item)
                                 .tag(item)
                                 .accessibilityIdentifier("sidebar-\(item.rawValue)")
                                 .accessibilityAction { state.selectedItem = item }
@@ -116,7 +116,7 @@ struct MainWindowView: View {
 
                     Section {
                         ForEach(SidebarItem.configItems) { item in
-                            Label(item.rawValue, systemImage: item.icon)
+                            SidebarItemLabel(item: item, isSelected: state.selectedItem == item)
                                 .tag(item)
                         }
                     }
@@ -610,8 +610,19 @@ private struct TransformEditorSheetHost: View {
 
 private struct SidebarItemLabel: View {
     let item: SidebarItem
+    let isSelected: Bool
 
     var body: some View {
-        Label(item.rawValue, systemImage: item.icon)
+        HStack(spacing: 8) {
+            Image(systemName: item.icon)
+                .font(.system(size: 13))
+                .foregroundStyle(
+                    isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(DesignSystem.Colors.accent)
+                )
+                .frame(width: 24, alignment: .center)
+
+            Text(item.rawValue)
+                .lineLimit(1)
+        }
     }
 }
