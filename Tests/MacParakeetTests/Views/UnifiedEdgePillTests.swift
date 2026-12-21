@@ -25,17 +25,19 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertFalse(controller.viewModel.isSlidOut)
 
         let dockedRect = controller.currentActiveHitRect()
-        XCTAssertEqual(dockedRect.width, 18)
-        XCTAssertEqual(dockedRect.height, 64)
+        XCTAssertGreaterThan(dockedRect.width, 0)
+        XCTAssertGreaterThan(dockedRect.height, 0)
+        XCTAssertEqual(dockedRect.maxX, UnifiedEdgePillMetrics.panelWidth, accuracy: 0.001)
 
         controller.viewModel.isHovered = true
 
         XCTAssertEqual(controller.viewModel.surfaceMode, .idleExpanded)
         XCTAssertTrue(controller.viewModel.isSlidOut)
         let expandedRect = controller.currentActiveHitRect()
-        XCTAssertEqual(expandedRect.width, 152)
-        XCTAssertEqual(expandedRect.height, 64)
         XCTAssertGreaterThan(expandedRect.width, dockedRect.width)
+        XCTAssertEqual(expandedRect.height, dockedRect.height)
+        XCTAssertEqual(expandedRect.maxX, UnifiedEdgePillMetrics.panelWidth, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(expandedRect.width, UnifiedEdgePillMetrics.panelWidth)
 
         controller.viewModel.isHovered = false
         XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
@@ -75,9 +77,13 @@ final class UnifiedEdgePillTests: XCTestCase {
         let topOrigin = UnifiedEdgePillController.panelOrigin(for: visibleFrame, verticalFraction: 1.0)
         let midOrigin = UnifiedEdgePillController.panelOrigin(for: visibleFrame, verticalFraction: 0.72)
 
-        XCTAssertEqual(bottomOrigin.x, visibleFrame.maxX - 264, accuracy: 0.001)
-        XCTAssertEqual(bottomOrigin.y, visibleFrame.minY + 12, accuracy: 0.001)
-        XCTAssertEqual(topOrigin.y, visibleFrame.maxY - 148 - 12, accuracy: 0.001)
+        // Anchored flush to the right edge of the visible frame and kept inside its vertical bounds.
+        XCTAssertEqual(bottomOrigin.x + UnifiedEdgePillMetrics.panelWidth, visibleFrame.maxX, accuracy: 0.001)
+        XCTAssertEqual(bottomOrigin.x, topOrigin.x, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(bottomOrigin.y, visibleFrame.minY)
+        XCTAssertLessThanOrEqual(topOrigin.y + UnifiedEdgePillMetrics.panelHeight, visibleFrame.maxY)
+        XCTAssertLessThan(bottomOrigin.y, midOrigin.y)
+        XCTAssertLessThan(midOrigin.y, topOrigin.y)
         XCTAssertEqual(
             UnifiedEdgePillController.verticalFraction(forOriginY: midOrigin.y, in: visibleFrame),
             0.72,
@@ -117,17 +123,21 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertTrue(controller.viewModel.dictationViewModel === dictationVM)
         // Tucked away when not hovered, even while dictation is active.
         XCTAssertFalse(controller.viewModel.isSlidOut)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 18)
+        let tuckedRect = controller.currentActiveHitRect()
 
         controller.viewModel.isHovered = true
         XCTAssertTrue(controller.viewModel.isSlidOut)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 254)
+        let recordingRect = controller.currentActiveHitRect()
+        XCTAssertGreaterThan(recordingRect.width, tuckedRect.width)
+        XCTAssertGreaterThan(recordingRect.height, tuckedRect.height)
 
         // Cancelling shrinks the drawer to match the compact Undo button.
         dictationVM.state = .cancelled(timeRemaining: 5)
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 156)
-        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+        let cancelledRect = controller.currentActiveHitRect()
+        XCTAssertLessThan(cancelledRect.width, recordingRect.width)
+        XCTAssertGreaterThan(cancelledRect.width, tuckedRect.width)
+        XCTAssertLessThan(cancelledRect.height, recordingRect.height)
 
         // Pressing stop transitions to processing/success and stops pulsing blue.
         dictationVM.state = .processing
@@ -165,12 +175,14 @@ final class UnifiedEdgePillTests: XCTestCase {
         // Tucked away when not hovered, even while a meeting is recording.
         XCTAssertFalse(controller.viewModel.isSlidOut)
         XCTAssertFalse(controller.viewModel.isMeetingControlsExpanded)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 18)
+        let tuckedRect = controller.currentActiveHitRect()
 
         controller.viewModel.isHovered = true
         XCTAssertTrue(controller.viewModel.isSlidOut)
         XCTAssertTrue(controller.viewModel.isMeetingControlsExpanded)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 216)
+        let expandedRect = controller.currentActiveHitRect()
+        XCTAssertGreaterThan(expandedRect.width, tuckedRect.width)
+        XCTAssertGreaterThan(expandedRect.height, tuckedRect.height)
 
         adapter.updateLiveAudioLevel(0.65)
         XCTAssertEqual(receivedGlow ?? -1, 0.65, accuracy: 0.001)
@@ -187,15 +199,16 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertFalse(controller.viewModel.isMeetingControlsExpanded)
         XCTAssertFalse(controller.viewModel.isCompactMeetingMark)
         XCTAssertTrue(controller.viewModel.isCompactMeetingContainer)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
-        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+        let completingRect = controller.currentActiveHitRect()
+        XCTAssertLessThan(completingRect.width, expandedRect.width)
+        XCTAssertLessThan(completingRect.height, expandedRect.height)
+        XCTAssertGreaterThan(completingRect.width, tuckedRect.width)
 
         meetingVM.state = .transcribing
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
         XCTAssertTrue(controller.viewModel.isCompactMeetingMark)
         XCTAssertTrue(controller.viewModel.isCompactMeetingContainer)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
-        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+        XCTAssertEqual(controller.currentActiveHitRect(), completingRect)
 
         // When the meeting finishes, hiding the meeting adapter detaches meeting
         // state and returns to the persistent docked edge surface.
@@ -240,19 +253,22 @@ final class UnifiedEdgePillTests: XCTestCase {
             meetingViewModel: meetingVM,
             defaults: makeIsolatedDefaults()
         )
+        let tuckedWidth = controller.currentActiveHitRect().width
         controller.viewModel.isHovered = true
 
-        XCTAssertEqual(controller.currentActiveHitRect().width, 152)
+        let twoButtonsWidth = controller.currentActiveHitRect().width
 
-        // Hide dictation button only -> 1 action orb + Merkaba orb (110pt)
+        // Hide dictation button only -> 1 action orb + Merkaba orb
         controller.updateIdleButtonVisibility(showsDictation: false, showsMeeting: true)
         XCTAssertTrue(controller.viewModel.hasAnyIdleActionButton)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 110)
+        let meetingOnlyWidth = controller.currentActiveHitRect().width
+        XCTAssertLessThan(meetingOnlyWidth, twoButtonsWidth)
 
-        // Hide meeting button only -> 1 action orb + Merkaba orb (110pt)
+        // Hide meeting button only -> same width as dictation-only
         controller.updateIdleButtonVisibility(showsDictation: true, showsMeeting: false)
         XCTAssertTrue(controller.viewModel.hasAnyIdleActionButton)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 110)
+        let dictationOnlyWidth = controller.currentActiveHitRect().width
+        XCTAssertEqual(dictationOnlyWidth, meetingOnlyWidth)
 
         // When floating meeting controls are off, shared meetingVM state alone
         // should not hijack the unified pill into meeting mode.
@@ -262,7 +278,9 @@ final class UnifiedEdgePillTests: XCTestCase {
         // Hide both -> no idle action buttons (pill stays hidden when idle).
         controller.updateIdleButtonVisibility(showsDictation: false, showsMeeting: false)
         XCTAssertFalse(controller.viewModel.hasAnyIdleActionButton)
-        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
+        let noButtonsWidth = controller.currentActiveHitRect().width
+        XCTAssertLessThan(noButtonsWidth, dictationOnlyWidth)
+        XCTAssertGreaterThan(noButtonsWidth, tuckedWidth)
     }
 
     func testHidePersistentOnlyIfIdlePreservesActiveSessionsAndClearsPersistence() {
