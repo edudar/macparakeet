@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeyCoordinator: AppHotkeyCoordinator?
     private var dictationFlowCoordinator: DictationFlowCoordinator?
     private var meetingRecordingFlowCoordinator: MeetingRecordingFlowCoordinator?
+    private var unifiedEdgePillController: UnifiedEdgePillController?
     private lazy var meetingURLCommandRouter = MeetingURLCommandRouter(
         scheme: Bundle.main.bundleIdentifier == AppPaths.developmentBundleIdentifier ? "macparakeet-dev" : "macparakeet",
         isEnabled: { UserDefaultsAppRuntimePreferences.meetingURLControlEnabled() },
@@ -392,6 +393,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         onShowIdlePillChanged: { [weak self] in
             self?.handleShowIdlePillChange()
         },
+        onFloatingPillStyleChanged: { [weak self] in
+            self?.handleFloatingPillStyleChange()
+        },
         onShowDiscoverChanged: { [weak self] in
             self?.setupDiscoverContent()
         },
@@ -458,6 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // would send duplicate appQuit events and double the termination delay.
         dictationFlowCoordinator?.releaseMediaPauseForTermination()
         dictationFlowCoordinator?.hideIdlePill()
+        unifiedEdgePillController?.dismissForQuit()
         // Tear down the floating meeting pill so it can't outlive the app as a
         // draggable-but-dead window during the final moments of termination.
         meetingRecordingFlowCoordinator?.dismissFloatingPillForQuit()
@@ -716,6 +721,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.onboardingWindowController.handleDictationDelivered(text)
         }
         meetingRecordingFlowCoordinator = runtime.meetingRecordingFlowCoordinator
+        unifiedEdgePillController = runtime.unifiedEdgePillController
         hotkeyCoordinator = runtime.hotkeyCoordinator
         meetingAutoStartCoordinator = runtime.meetingAutoStartCoordinator
         meetingAutoStopCoordinator = runtime.meetingAutoStopCoordinator
@@ -1033,15 +1039,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarCoordinator.invokeTranscribeYouTubeFlow()
     }
 
-    private func handleShowIdlePillChange() {
-        if settingsViewModel.showIdlePill {
+    struct FloatingPillVisibilityPlan: Equatable {
+        let showsUnifiedDictationButton: Bool
+        let showsUnifiedMeetingButton: Bool
+        let showUnifiedPersistent: Bool
+        let hideUnifiedOnlyIfIdle: Bool
+        let showStandardIdlePill: Bool
+    }
+
+    static func resolveFloatingPillVisibility(
+        style: FloatingPillStyle,
+        showIdlePill: Bool,
+        showMeetingRecordingPill: Bool
+    ) -> FloatingPillVisibilityPlan {
+        switch style {
+        case .unified:
+            let anyButtonVisible = showIdlePill || showMeetingRecordingPill
+            return FloatingPillVisibilityPlan(
+                showsUnifiedDictationButton: showIdlePill,
+                showsUnifiedMeetingButton: showMeetingRecordingPill,
+                showUnifiedPersistent: anyButtonVisible,
+                hideUnifiedOnlyIfIdle: !anyButtonVisible,
+                showStandardIdlePill: false
+            )
+        case .standard:
+            return FloatingPillVisibilityPlan(
+                showsUnifiedDictationButton: showIdlePill,
+                showsUnifiedMeetingButton: showMeetingRecordingPill,
+                showUnifiedPersistent: false,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: showIdlePill
+            )
+        }
+    }
+
+    private func syncFloatingPillVisibility() {
+        let plan = Self.resolveFloatingPillVisibility(
+            style: settingsViewModel.floatingPillStyle,
+            showIdlePill: settingsViewModel.showIdlePill,
+            showMeetingRecordingPill: settingsViewModel.showMeetingRecordingPill
+        )
+        unifiedEdgePillController?.updateIdleButtonVisibility(
+            showsDictation: plan.showsUnifiedDictationButton,
+            showsMeeting: plan.showsUnifiedMeetingButton
+        )
+        if plan.showUnifiedPersistent {
+            unifiedEdgePillController?.showPersistent()
+        } else {
+            unifiedEdgePillController?.hidePersistent(onlyIfIdle: plan.hideUnifiedOnlyIfIdle)
+        }
+        if plan.showStandardIdlePill && meetingRecordingFlowCoordinator?.isMeetingRecordingActive != true {
             dictationFlowCoordinator?.showIdlePill()
         } else {
             dictationFlowCoordinator?.hideIdlePill()
         }
     }
 
+    private func handleShowIdlePillChange() {
+        syncFloatingPillVisibility()
+    }
+
+    private func handleFloatingPillStyleChange() {
+        dictationFlowCoordinator?.rebindActiveOverlayController()
+        meetingRecordingFlowCoordinator?.rebindFloatingPillController()
+        syncFloatingPillVisibility()
+    }
+
     private func handleShowMeetingRecordingPillChange() {
+        syncFloatingPillVisibility()
         meetingRecordingFlowCoordinator?.refreshFloatingPillVisibility()
     }
 
@@ -1198,6 +1263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // draggable, non-interactive window — and if the alert lands on another
         // Space the pill is all the user sees, reading as a frozen ghost.
         // Restored below if the user keeps the app open.
+        unifiedEdgePillController?.dismissForQuit()
         meetingRecordingFlowCoordinator?.dismissFloatingPillForQuit()
         var committedToQuit = false
 
@@ -1273,6 +1339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !committedToQuit {
+            unifiedEdgePillController?.restoreAfterQuit()
             meetingRecordingFlowCoordinator?.restoreFloatingPillIfRecording()
         }
 

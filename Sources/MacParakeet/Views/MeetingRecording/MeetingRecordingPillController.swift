@@ -67,7 +67,28 @@ private class PillMenuDelegate: NSObject {
 }
 
 @MainActor
-final class MeetingRecordingPillController {
+protocol MeetingRecordingPillControlling: AnyObject {
+    var onClick: (() -> Void)? { get set }
+    var onStopRecording: (() -> Void)? { get set }
+    var onOpenApp: (() -> Void)? { get set }
+    var onCancelRecording: (() -> Void)? { get set }
+    var onPauseToggle: (() -> Void)? { get set }
+    var isVisible: Bool { get }
+
+    func show()
+    func hide(preserveFrameForNextShow: Bool)
+    func updateLiveAudioLevel(_ level: Float)
+    func refreshState()
+}
+
+extension MeetingRecordingPillControlling {
+    func hide() {
+        hide(preserveFrameForNextShow: false)
+    }
+}
+
+@MainActor
+final class MeetingRecordingPillController: MeetingRecordingPillControlling {
     private var panel: NSPanel?
     private var preservedFrameForNextShow: NSRect?
     private weak var pillView: MeetingRecordingAppKitPillView?

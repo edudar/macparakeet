@@ -20,6 +20,7 @@ final class AppEnvironmentConfigurer {
     struct Runtime {
         let dictationFlowCoordinator: DictationFlowCoordinator
         let meetingRecordingFlowCoordinator: MeetingRecordingFlowCoordinator
+        let unifiedEdgePillController: UnifiedEdgePillController
         let hotkeyCoordinator: AppHotkeyCoordinator
         let meetingAutoStartCoordinator: MeetingAutoStartCoordinator?
         let meetingAutoStopCoordinator: MeetingAutoStopCoordinator?
@@ -340,6 +341,21 @@ final class AppEnvironmentConfigurer {
             }
         )
 
+        let unifiedEdgePillController = UnifiedEdgePillController(
+            meetingViewModel: meetingPillViewModel
+        )
+        unifiedEdgePillController.viewModel.onStartDictation = {
+            if coordinatorRefs.dictation?.isDictationActive == true {
+                coordinatorRefs.dictation?.stopDictation()
+            } else {
+                _ = coordinatorRefs.dictation?.startDictation(mode: .persistent, trigger: .pillClick)
+            }
+        }
+        unifiedEdgePillController.viewModel.onStartMeeting = {
+            coordinatorRefs.meeting?.toggleRecording(trigger: .manual)
+        }
+        unifiedEdgePillController.viewModel.onOpenMainWindow = callbacks.onOpenMainWindow
+
         let dictationCoordinator = DictationFlowCoordinator(
             dictationService: env.dictationService,
             mutationArbiter: .shared,
@@ -352,8 +368,15 @@ final class AppEnvironmentConfigurer {
             permissionService: env.permissionService,
             focusedAppContextService: env.focusedAppContextService,
             mediaPauseCoordinator: mediaPauseCoordinator,
-            shouldSuppressIdlePill: {
-                coordinatorRefs.meeting?.isMeetingRecordingActive == true
+            overlayControllerFactory: { [weak settingsViewModel] overlayVM in
+                if (settingsViewModel?.floatingPillStyle ?? .standard) == .unified {
+                    return unifiedEdgePillController.makeDictationOverlayAdapter(for: overlayVM)
+                }
+                return DictationOverlayController(viewModel: overlayVM)
+            },
+            shouldSuppressIdlePill: { [weak settingsViewModel] in
+                (settingsViewModel?.floatingPillStyle ?? .standard) == .unified
+                    || coordinatorRefs.meeting?.isMeetingRecordingActive == true
             },
             // Gate every dictation start (hotkey *and* idle-pill click) while
             // onboarding is up, except for the practice box once the model is
@@ -402,6 +425,12 @@ final class AppEnvironmentConfigurer {
             },
             llmService: hasLLMConfig ? env.llmService : nil,
             pillViewModel: meetingPillViewModel,
+            pillControllerFactory: { [weak settingsViewModel] pillVM in
+                if (settingsViewModel?.floatingPillStyle ?? .standard) == .unified {
+                    return unifiedEdgePillController.makeMeetingPillAdapter()
+                }
+                return MeetingRecordingPillController(viewModel: pillVM)
+            },
             meetingRecordingSettlement: env.meetingRecordingSettlement,
             finalizationOwnershipClaimer: env.meetingRecordingLockFileStore,
             onMenuBarIconUpdate: { _ in callbacks.onMenuBarIconUpdate() },
@@ -538,7 +567,23 @@ final class AppEnvironmentConfigurer {
             hotkeyCoordinator.suspend()
         }
         hotkeyCoordinator.setupAllHotkeys()
-        dictationCoordinator.showIdlePill()
+        let floatingPillPlan = AppDelegate.resolveFloatingPillVisibility(
+            style: settingsViewModel.floatingPillStyle,
+            showIdlePill: settingsViewModel.showIdlePill,
+            showMeetingRecordingPill: settingsViewModel.showMeetingRecordingPill
+        )
+        unifiedEdgePillController.updateIdleButtonVisibility(
+            showsDictation: floatingPillPlan.showsUnifiedDictationButton,
+            showsMeeting: floatingPillPlan.showsUnifiedMeetingButton
+        )
+        if floatingPillPlan.showUnifiedPersistent {
+            unifiedEdgePillController.showPersistent()
+        } else {
+            unifiedEdgePillController.hidePersistent(onlyIfIdle: floatingPillPlan.hideUnifiedOnlyIfIdle)
+        }
+        if floatingPillPlan.showStandardIdlePill {
+            dictationCoordinator.showIdlePill()
+        }
 
         // Calendar auto-start (ADR-017 Phases 1 + 2 — reminders +
         // pre-meeting countdown toast). The coordinator is a no-op when
@@ -609,6 +654,7 @@ final class AppEnvironmentConfigurer {
         return Runtime(
             dictationFlowCoordinator: dictationCoordinator,
             meetingRecordingFlowCoordinator: meetingCoordinator,
+            unifiedEdgePillController: unifiedEdgePillController,
             hotkeyCoordinator: hotkeyCoordinator,
             meetingAutoStartCoordinator: calendarCoordinator,
             meetingAutoStopCoordinator: meetingAutoStopCoordinator,

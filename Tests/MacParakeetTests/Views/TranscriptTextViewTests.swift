@@ -52,6 +52,60 @@ final class TranscriptTextViewTests: XCTestCase {
         )
 
         XCTAssertEqual(paragraphStyle.paragraphSpacing, 8)
+        XCTAssertEqual(paragraphStyle.lineSpacing, TranscriptTextView.bodyLineSpacing)
+    }
+
+    func testLiveTranscriptBodyTextUsesSystemSansSerifFont() throws {
+        let view = TranscriptTextView(lines: [], autoScroll: true)
+        let line = MeetingRecordingPreviewLine(
+            id: "1",
+            timestamp: "0:05",
+            speakerLabel: "Me",
+            text: "Clean sans-serif transcript body",
+            source: .microphone
+        )
+
+        let rendered = view.renderedAttributedStringForTesting(lines: [line][...])
+        let range = (rendered.string as NSString).range(of: line.text)
+        let font = try XCTUnwrap(
+            rendered.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont
+        )
+        let expectedFont = NSFont.systemFont(
+            ofSize: TranscriptTextView.bodyFontSize,
+            weight: .regular
+        )
+
+        XCTAssertEqual(font.fontName, expectedFont.fontName)
+        XCTAssertEqual(font.pointSize, expectedFont.pointSize, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testScrollViewKeepsDocumentAndTextContainerWidthLockedToViewportOnResize() throws {
+        let scrollView = TranscriptTextView.makeScrollViewForTesting(
+            initialSize: CGSize(width: 360, height: 160)
+        )
+        let textView = try XCTUnwrap(scrollView.documentView as? NSTextView)
+        let textContainer = try XCTUnwrap(textView.textContainer)
+
+        scrollView.frame = NSRect(x: 0, y: 0, width: 420, height: 400)
+        scrollView.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(textView.frame.width, scrollView.contentSize.width, accuracy: 0.5)
+        XCTAssertEqual(
+            textContainer.containerSize.width,
+            scrollView.contentSize.width - (textView.textContainerInset.width * 2),
+            accuracy: 0.5
+        )
+
+        scrollView.frame = NSRect(x: 0, y: 0, width: 380, height: 400)
+        scrollView.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(textView.frame.width, scrollView.contentSize.width, accuracy: 0.5)
+        XCTAssertEqual(
+            textContainer.containerSize.width,
+            scrollView.contentSize.width - (textView.textContainerInset.width * 2),
+            accuracy: 0.5
+        )
     }
 
     private func assertColor(

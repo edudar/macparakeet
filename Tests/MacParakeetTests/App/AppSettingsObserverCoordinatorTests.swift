@@ -27,6 +27,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         var menuBarOnlyCount = 0
         var menuBarIconVisibilityCount = 0
         var showIdlePillCount = 0
+        var floatingPillStyleCount = 0
         var showDiscoverCount = 0
         var showMeetingRecordingPillCount = 0
         var instantDictationCount = 0
@@ -85,6 +86,10 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
                 self.showIdlePillCount += 1
                 self.onCallback?()
             },
+            onFloatingPillStyleChanged: { [unowned self] in
+                self.floatingPillStyleCount += 1
+                self.onCallback?()
+            },
             onShowDiscoverChanged: { [unowned self] in
                 self.showDiscoverCount += 1
                 self.onCallback?()
@@ -113,7 +118,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
     func test_startObserving_routesEachNotificationToItsCallback() async {
         let fx = Fixture()
         let callbacks = expectation(description: "all callbacks fire")
-        callbacks.expectedFulfillmentCount = 17
+        callbacks.expectedFulfillmentCount = 18
         fx.onCallback = { callbacks.fulfill() }
         fx.coordinator.startObserving()
 
@@ -129,6 +134,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         fx.center.post(name: .macParakeetMenuBarOnlyModeDidChange, object: nil)
         fx.center.post(name: .macParakeetMenuBarIconVisibilityDidChange, object: nil)
         fx.center.post(name: .macParakeetShowIdlePillDidChange, object: nil)
+        fx.center.post(name: .macParakeetFloatingPillStyleDidChange, object: nil)
         fx.center.post(name: .macParakeetShowDiscoverDidChange, object: nil)
         fx.center.post(name: .macParakeetShowMeetingRecordingPillDidChange, object: nil)
         fx.center.post(name: .macParakeetInstantDictationDidChange, object: nil)
@@ -150,6 +156,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         XCTAssertEqual(fx.menuBarOnlyCount, 1)
         XCTAssertEqual(fx.menuBarIconVisibilityCount, 1)
         XCTAssertEqual(fx.showIdlePillCount, 1)
+        XCTAssertEqual(fx.floatingPillStyleCount, 1)
         XCTAssertEqual(fx.showDiscoverCount, 1)
         XCTAssertEqual(fx.showMeetingRecordingPillCount, 1)
         XCTAssertEqual(fx.instantDictationCount, 1)
@@ -197,6 +204,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         fx.center.post(name: .macParakeetMenuBarOnlyModeDidChange, object: nil)
         fx.center.post(name: .macParakeetMenuBarIconVisibilityDidChange, object: nil)
         fx.center.post(name: .macParakeetShowIdlePillDidChange, object: nil)
+        fx.center.post(name: .macParakeetFloatingPillStyleDidChange, object: nil)
         fx.center.post(name: .macParakeetShowDiscoverDidChange, object: nil)
         fx.center.post(name: .macParakeetShowMeetingRecordingPillDidChange, object: nil)
         fx.center.post(name: .macParakeetInstantDictationDidChange, object: nil)
@@ -218,6 +226,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         XCTAssertEqual(fx.menuBarOnlyCount, 0)
         XCTAssertEqual(fx.menuBarIconVisibilityCount, 0)
         XCTAssertEqual(fx.showIdlePillCount, 0)
+        XCTAssertEqual(fx.floatingPillStyleCount, 0)
         XCTAssertEqual(fx.showDiscoverCount, 0)
         XCTAssertEqual(fx.showMeetingRecordingPillCount, 0)
         XCTAssertEqual(fx.instantDictationCount, 0)
@@ -304,6 +313,7 @@ final class AppSettingsObserverCoordinatorTests: XCTestCase {
         XCTAssertEqual(fx.menuBarOnlyCount, 0)
         XCTAssertEqual(fx.menuBarIconVisibilityCount, 0)
         XCTAssertEqual(fx.showIdlePillCount, 0)
+        XCTAssertEqual(fx.floatingPillStyleCount, 0)
         XCTAssertEqual(fx.showDiscoverCount, 0)
         XCTAssertEqual(fx.meetingAudioRetentionCount, 0)
     }

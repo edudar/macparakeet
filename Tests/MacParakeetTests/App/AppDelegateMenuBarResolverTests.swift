@@ -81,3 +81,108 @@ final class AppWindowCoordinatorActivationPolicyTests: XCTestCase {
         )
     }
 }
+
+@MainActor
+final class AppDelegateFloatingPillVisibilityResolverTests: XCTestCase {
+    func testUnifiedModeShowsPersistentPillWhenEitherToggleIsEnabled() {
+        let bothOn = AppDelegate.resolveFloatingPillVisibility(
+            style: .unified,
+            showIdlePill: true,
+            showMeetingRecordingPill: true
+        )
+        XCTAssertEqual(
+            bothOn,
+            .init(
+                showsUnifiedDictationButton: true,
+                showsUnifiedMeetingButton: true,
+                showUnifiedPersistent: true,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: false
+            )
+        )
+
+        let dictationOnly = AppDelegate.resolveFloatingPillVisibility(
+            style: .unified,
+            showIdlePill: true,
+            showMeetingRecordingPill: false
+        )
+        XCTAssertEqual(
+            dictationOnly,
+            .init(
+                showsUnifiedDictationButton: true,
+                showsUnifiedMeetingButton: false,
+                showUnifiedPersistent: true,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: false
+            )
+        )
+
+        let meetingOnly = AppDelegate.resolveFloatingPillVisibility(
+            style: .unified,
+            showIdlePill: false,
+            showMeetingRecordingPill: true
+        )
+        XCTAssertEqual(
+            meetingOnly,
+            .init(
+                showsUnifiedDictationButton: false,
+                showsUnifiedMeetingButton: true,
+                showUnifiedPersistent: true,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: false
+            )
+        )
+    }
+
+    func testUnifiedModeHidesPillWhenBothTogglesAreOffWithoutInterruptingActiveSession() {
+        let bothOff = AppDelegate.resolveFloatingPillVisibility(
+            style: .unified,
+            showIdlePill: false,
+            showMeetingRecordingPill: false
+        )
+        XCTAssertEqual(
+            bothOff,
+            .init(
+                showsUnifiedDictationButton: false,
+                showsUnifiedMeetingButton: false,
+                showUnifiedPersistent: false,
+                hideUnifiedOnlyIfIdle: true,
+                showStandardIdlePill: false
+            )
+        )
+    }
+
+    func testStandardModeHidesUnifiedPillAndFollowsShowIdlePillForDictation() {
+        let dictationOn = AppDelegate.resolveFloatingPillVisibility(
+            style: .standard,
+            showIdlePill: true,
+            showMeetingRecordingPill: false
+        )
+        XCTAssertEqual(
+            dictationOn,
+            .init(
+                showsUnifiedDictationButton: true,
+                showsUnifiedMeetingButton: false,
+                showUnifiedPersistent: false,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: true
+            )
+        )
+
+        let dictationOff = AppDelegate.resolveFloatingPillVisibility(
+            style: .standard,
+            showIdlePill: false,
+            showMeetingRecordingPill: true
+        )
+        XCTAssertEqual(
+            dictationOff,
+            .init(
+                showsUnifiedDictationButton: false,
+                showsUnifiedMeetingButton: true,
+                showUnifiedPersistent: false,
+                hideUnifiedOnlyIfIdle: false,
+                showStandardIdlePill: false
+            )
+        )
+    }
+}

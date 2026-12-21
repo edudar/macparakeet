@@ -733,6 +733,23 @@ struct SettingsView: View {
 
                 Divider()
 
+                SettingsRow(
+                    title: "Floating pills",
+                    detail: viewModel.floatingPillStyle.detail
+                ) {
+                    Picker("Floating pills", selection: $viewModel.floatingPillStyle) {
+                        ForEach(FloatingPillStyle.allCases, id: \.self) { style in
+                            Text(style.displayTitle).tag(style)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 200)
+                    .accessibilityHint("Choose between the unified right-edge pill or separate dictation and meeting floating pills.")
+                }
+
+                Divider()
+
                 settingsToggleRow(
                     title: "Show Discover in the sidebar",
                     detail: "When off, the Discover card is hidden and its feed is not requested.",
@@ -1134,7 +1151,9 @@ struct SettingsView: View {
                 // OS-integration startup section.
                 settingsToggleRow(
                     title: "Show dictation pill at all times",
-                    detail: "When off, the pill hides until you use a dictation shortcut.",
+                    detail: viewModel.floatingPillStyle == .unified
+                        ? "Shows the dictation button in the unified pill. Turn off both this and floating meeting controls to hide the unified pill."
+                        : "When off, the pill hides until you use a dictation shortcut.",
                     isOn: $viewModel.showIdlePill
                 )
 
@@ -1143,7 +1162,9 @@ struct SettingsView: View {
                 HStack(alignment: .center) {
                     rowText(
                         title: "Pill position",
-                        detail: "Screen edge for the dictation pill and live preview."
+                        detail: viewModel.floatingPillStyle == .unified
+                            ? "Used with Standard pills. Unified pill stays docked on the right edge."
+                            : "Screen edge for the dictation pill and live preview."
                     )
                     Spacer(minLength: DesignSystem.Spacing.md)
                     Picker("Pill position", selection: $viewModel.dictationOverlayPlacement) {
@@ -1154,6 +1175,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .fixedSize()
+                    .disabled(viewModel.floatingPillStyle == .unified)
                 }
 
                 Divider()
@@ -1349,7 +1371,9 @@ struct SettingsView: View {
 
                 settingsToggleRow(
                     title: "Show floating meeting controls",
-                    detail: "Shows the small recording pill while a meeting is active. Turn this off to control recording from the menu bar, hotkey, or Meetings tab.",
+                    detail: viewModel.floatingPillStyle == .unified
+                        ? "Shows the meeting button and live meeting controls in the unified pill. Turn off both this and the dictation pill to hide the unified pill."
+                        : "Shows the small recording pill while a meeting is active. Turn this off to control recording from the menu bar, hotkey, or Meetings tab.",
                     isOn: $viewModel.showMeetingRecordingPill
                 )
 

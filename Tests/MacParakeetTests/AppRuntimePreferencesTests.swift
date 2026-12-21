@@ -76,6 +76,19 @@ final class AppRuntimePreferencesTests: XCTestCase {
         XCTAssertFalse(UserDefaultsAppRuntimePreferences(defaults: defaults).shouldShowMeetingRecordingPill)
     }
 
+    func testFloatingPillStyleDefaultsToStandardReadsStoredValueAndIgnoresUnknownRawValue() {
+        let suite = makeIsolatedDefaultsSuite("app-runtime-prefs-")
+        let defaults = UserDefaults(suiteName: suite)!
+
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .standard)
+
+        defaults.set(FloatingPillStyle.unified.rawValue, forKey: UserDefaultsAppRuntimePreferences.floatingPillStyleKey)
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .unified)
+
+        defaults.set("not-a-pill-style", forKey: UserDefaultsAppRuntimePreferences.floatingPillStyleKey)
+        XCTAssertEqual(FloatingPillStyle.current(defaults: defaults), .standard)
+    }
+
     func testSpeakerDiarizationDefaultsToTrueWhenUnset() {
         let preferences = makePreferences()
         XCTAssertTrue(preferences.shouldDiarize)

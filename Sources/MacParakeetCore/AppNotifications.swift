@@ -18,6 +18,7 @@ public extension Notification.Name {
     static let macParakeetMenuBarOnlyModeDidChange = Notification.Name("macparakeet.menuBarOnlyModeDidChange")
     static let macParakeetMenuBarIconVisibilityDidChange = Notification.Name("macparakeet.menuBarIconVisibilityDidChange")
     static let macParakeetShowIdlePillDidChange = Notification.Name("macparakeet.showIdlePillDidChange")
+    static let macParakeetFloatingPillStyleDidChange = Notification.Name("macparakeet.floatingPillStyleDidChange")
     /// Posted when idle-pill / live-overlay screen placement changes so both
     /// panels can move without waiting for the next show.
     static let macParakeetDictationOverlayPlacementDidChange = Notification.Name(

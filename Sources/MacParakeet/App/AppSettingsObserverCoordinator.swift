@@ -18,6 +18,7 @@ final class AppSettingsObserverCoordinator {
     private let onMenuBarOnlyModeChanged: () -> Void
     private let onMenuBarIconVisibilityChanged: () -> Void
     private let onShowIdlePillChanged: () -> Void
+    private let onFloatingPillStyleChanged: () -> Void
     private let onShowDiscoverChanged: () -> Void
     private let onShowMeetingRecordingPillChanged: () -> Void
     private let onInstantDictationChanged: () -> Void
@@ -38,6 +39,7 @@ final class AppSettingsObserverCoordinator {
             (.macParakeetMenuBarOnlyModeDidChange, { $0.onMenuBarOnlyModeChanged() }),
             (.macParakeetMenuBarIconVisibilityDidChange, { $0.onMenuBarIconVisibilityChanged() }),
             (.macParakeetShowIdlePillDidChange, { $0.onShowIdlePillChanged() }),
+            (.macParakeetFloatingPillStyleDidChange, { $0.onFloatingPillStyleChanged() }),
             (.macParakeetShowMeetingRecordingPillDidChange, { $0.onShowMeetingRecordingPillChanged() }),
             (.macParakeetInstantDictationDidChange, { $0.onInstantDictationChanged() }),
             (.macParakeetMicrophoneSelectionDidChange, { $0.onMicrophoneSelectionChanged() }),
@@ -58,6 +60,7 @@ final class AppSettingsObserverCoordinator {
         onMenuBarOnlyModeChanged: @escaping () -> Void,
         onMenuBarIconVisibilityChanged: @escaping () -> Void,
         onShowIdlePillChanged: @escaping () -> Void,
+        onFloatingPillStyleChanged: @escaping () -> Void,
         onShowDiscoverChanged: @escaping () -> Void,
         onShowMeetingRecordingPillChanged: @escaping () -> Void,
         onInstantDictationChanged: @escaping () -> Void,
@@ -77,6 +80,7 @@ final class AppSettingsObserverCoordinator {
         self.onMenuBarOnlyModeChanged = onMenuBarOnlyModeChanged
         self.onMenuBarIconVisibilityChanged = onMenuBarIconVisibilityChanged
         self.onShowIdlePillChanged = onShowIdlePillChanged
+        self.onFloatingPillStyleChanged = onFloatingPillStyleChanged
         self.onShowDiscoverChanged = onShowDiscoverChanged
         self.onShowMeetingRecordingPillChanged = onShowMeetingRecordingPillChanged
         self.onInstantDictationChanged = onInstantDictationChanged
