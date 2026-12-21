@@ -123,15 +123,6 @@ struct MainWindowView: View {
                 }
                 .listStyle(.sidebar)
                 .tint(DesignSystem.Colors.accent)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if settingsViewModel.showDiscover {
-                        DiscoverSidebarCard(
-                            viewModel: discoverViewModel,
-                            isSelected: state.selectedItem == .discover,
-                            onTap: { state.selectedItem = .discover }
-                        )
-                    }
-                }
                 .navigationSplitViewColumnWidth(min: 170, ideal: DesignSystem.Layout.sidebarMinWidth, max: 240)
             } detail: {
                 Group {
