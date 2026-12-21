@@ -1,0 +1,193 @@
+import XCTest
+@testable import MacParakeet
+import MacParakeetViewModels
+
+@MainActor
+final class UnifiedEdgePillTests: XCTestCase {
+    private func makeIsolatedDefaults(function: String = #function) -> UserDefaults {
+        let suiteName = "macparakeet.tests.UnifiedEdgePillTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
+    }
+
+    func testIdleHoverTransitionsBetweenDockedAndExpanded() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+        XCTAssertFalse(controller.viewModel.isSlidOut)
+
+        let dockedRect = controller.currentActiveHitRect()
+        XCTAssertEqual(dockedRect.width, 18)
+        XCTAssertEqual(dockedRect.height, 64)
+
+        controller.viewModel.isHovered = true
+
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleExpanded)
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+        let expandedRect = controller.currentActiveHitRect()
+        XCTAssertEqual(expandedRect.width, 152)
+        XCTAssertEqual(expandedRect.height, 64)
+        XCTAssertGreaterThan(expandedRect.width, dockedRect.width)
+
+        controller.viewModel.isHovered = false
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+    }
+
+    func testDraggingKeepsSurfaceExpandedWithoutHover() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+
+        controller.viewModel.isDragging = true
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleExpanded)
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+
+        controller.viewModel.isDragging = false
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+    }
+
+    func testVerticalFractionClampingGeometryAndPersistence() {
+        let defaults = makeIsolatedDefaults()
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: defaults
+        )
+
+        XCTAssertEqual(controller.verticalFraction, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(UnifiedEdgePillController.clampFraction(-0.4), 0.0, accuracy: 0.0001)
+        XCTAssertEqual(UnifiedEdgePillController.clampFraction(1.6), 1.0, accuracy: 0.0001)
+
+        let visibleFrame = NSRect(x: 0, y: 40, width: 1728, height: 1040)
+        let bottomOrigin = UnifiedEdgePillController.panelOrigin(for: visibleFrame, verticalFraction: 0.0)
+        let topOrigin = UnifiedEdgePillController.panelOrigin(for: visibleFrame, verticalFraction: 1.0)
+        let midOrigin = UnifiedEdgePillController.panelOrigin(for: visibleFrame, verticalFraction: 0.72)
+
+        XCTAssertEqual(bottomOrigin.x, visibleFrame.maxX - 264, accuracy: 0.001)
+        XCTAssertEqual(bottomOrigin.y, visibleFrame.minY + 12, accuracy: 0.001)
+        XCTAssertEqual(topOrigin.y, visibleFrame.maxY - 148 - 12, accuracy: 0.001)
+        XCTAssertEqual(
+            UnifiedEdgePillController.verticalFraction(forOriginY: midOrigin.y, in: visibleFrame),
+            0.72,
+            accuracy: 0.0001
+        )
+
+        controller.setVerticalFraction(0.82)
+        XCTAssertEqual(controller.verticalFraction, 0.82, accuracy: 0.0001)
+
+        // Clamps out-of-range values when persisting.
+        controller.setVerticalFraction(2.5)
+        XCTAssertEqual(controller.verticalFraction, 1.0, accuracy: 0.0001)
+
+        controller.setVerticalFraction(0.28)
+        let restored = UnifiedEdgePillController(
+            meetingViewModel: MeetingRecordingPillViewModel(),
+            defaults: defaults
+        )
+        XCTAssertEqual(restored.verticalFraction, 0.28, accuracy: 0.0001)
+    }
+
+    func testDictationAdapterAttachesAndReturnsToIdleDockedWithoutHiding() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let dictationVM = DictationOverlayViewModel()
+        let adapter = controller.makeDictationOverlayAdapter(for: dictationVM)
+
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+
+        dictationVM.state = .recording
+        adapter.show()
+        XCTAssertEqual(controller.viewModel.surfaceMode, .dictation)
+        XCTAssertEqual(controller.viewModel.handleAppearance, .dictationPulsingBlue)
+        XCTAssertTrue(controller.viewModel.dictationViewModel === dictationVM)
+        // Tucked away when not hovered, even while dictation is active.
+        XCTAssertFalse(controller.viewModel.isSlidOut)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 18)
+
+        controller.viewModel.isHovered = true
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 254)
+
+        // Pressing stop transitions to processing/success and stops pulsing blue.
+        dictationVM.state = .processing
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+
+        adapter.resignKeyWindow()
+        XCTAssertEqual(controller.testHook_resignKeyWindowCount, 1)
+
+        controller.viewModel.isHovered = false
+        adapter.hide()
+        XCTAssertNil(controller.viewModel.dictationViewModel)
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+    }
+
+    func testMeetingAdapterAttachesTracksLiveGlowAndReturnsToIdleDockedWhenDone() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let adapter = controller.makeMeetingPillAdapter()
+
+        var receivedGlow: Float?
+        controller.viewModel.onLiveMeetingAudioLevel = { level in
+            receivedGlow = level
+        }
+
+        meetingVM.state = .recording
+        adapter.show()
+        XCTAssertEqual(controller.viewModel.surfaceMode, .meeting)
+        XCTAssertEqual(controller.viewModel.handleAppearance, .meetingPulsingRed)
+        XCTAssertFalse(controller.viewModel.isCompactMeetingMark)
+        // Tucked away when not hovered, even while a meeting is recording.
+        XCTAssertFalse(controller.viewModel.isSlidOut)
+        XCTAssertFalse(controller.viewModel.isMeetingControlsExpanded)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 18)
+
+        controller.viewModel.isHovered = true
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+        XCTAssertTrue(controller.viewModel.isMeetingControlsExpanded)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 216)
+
+        adapter.updateLiveAudioLevel(0.65)
+        XCTAssertEqual(receivedGlow ?? -1, 0.65, accuracy: 0.001)
+
+        let revisionBefore = controller.viewModel.meetingStateRevision
+        adapter.refreshState()
+        XCTAssertEqual(controller.viewModel.meetingStateRevision, revisionBefore + 1)
+
+        // Pressing stop transitions into completing/transcribing/completed:
+        // stops pulsing red and shrinks to the compact centered animation tab.
+        meetingVM.state = .completing
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+        meetingVM.state = .transcribing
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+        XCTAssertTrue(controller.viewModel.isCompactMeetingMark)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
+        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+
+        // When the meeting finishes, hiding the meeting adapter detaches meeting
+        // state and returns to the persistent docked edge surface.
+        controller.viewModel.isHovered = false
+        meetingVM.state = .idle
+        adapter.hide()
+        XCTAssertFalse(controller.viewModel.isMeetingActive)
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+        XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+    }
+}

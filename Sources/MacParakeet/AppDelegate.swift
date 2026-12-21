@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeyCoordinator: AppHotkeyCoordinator?
     private var dictationFlowCoordinator: DictationFlowCoordinator?
     private var meetingRecordingFlowCoordinator: MeetingRecordingFlowCoordinator?
+    private var unifiedEdgePillController: UnifiedEdgePillController?
     private lazy var meetingURLCommandRouter = MeetingURLCommandRouter(
         scheme: Bundle.main.bundleIdentifier == AppPaths.developmentBundleIdentifier ? "macparakeet-dev" : "macparakeet",
         isEnabled: { UserDefaultsAppRuntimePreferences.meetingURLControlEnabled() },
@@ -458,6 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // would send duplicate appQuit events and double the termination delay.
         dictationFlowCoordinator?.releaseMediaPauseForTermination()
         dictationFlowCoordinator?.hideIdlePill()
+        unifiedEdgePillController?.dismissForQuit()
         // Tear down the floating meeting pill so it can't outlive the app as a
         // draggable-but-dead window during the final moments of termination.
         meetingRecordingFlowCoordinator?.dismissFloatingPillForQuit()
@@ -716,6 +718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.onboardingWindowController.handleDictationDelivered(text)
         }
         meetingRecordingFlowCoordinator = runtime.meetingRecordingFlowCoordinator
+        unifiedEdgePillController = runtime.unifiedEdgePillController
         hotkeyCoordinator = runtime.hotkeyCoordinator
         meetingAutoStartCoordinator = runtime.meetingAutoStartCoordinator
         meetingAutoStopCoordinator = runtime.meetingAutoStopCoordinator
@@ -1035,9 +1038,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handleShowIdlePillChange() {
         if settingsViewModel.showIdlePill {
-            dictationFlowCoordinator?.showIdlePill()
+            unifiedEdgePillController?.showPersistent()
         } else {
-            dictationFlowCoordinator?.hideIdlePill()
+            unifiedEdgePillController?.hidePersistent()
         }
     }
 
@@ -1198,6 +1201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // draggable, non-interactive window — and if the alert lands on another
         // Space the pill is all the user sees, reading as a frozen ghost.
         // Restored below if the user keeps the app open.
+        unifiedEdgePillController?.dismissForQuit()
         meetingRecordingFlowCoordinator?.dismissFloatingPillForQuit()
         var committedToQuit = false
 
@@ -1273,6 +1277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !committedToQuit {
+            unifiedEdgePillController?.restoreAfterQuit()
             meetingRecordingFlowCoordinator?.restoreFloatingPillIfRecording()
         }
 

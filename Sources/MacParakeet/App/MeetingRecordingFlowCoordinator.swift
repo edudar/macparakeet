@@ -112,8 +112,9 @@ final class MeetingRecordingFlowCoordinator {
     private let presentStartBusyNotice: @MainActor () -> Void
     private let meetingTranscriptionQueue: MeetingTranscriptionQueue
 
+    private let pillControllerFactory: @MainActor (MeetingRecordingPillViewModel) -> any MeetingRecordingPillControlling
     private var stateMachine = MeetingRecordingFlowStateMachine()
-    private var pillController: MeetingRecordingPillController?
+    private var pillController: (any MeetingRecordingPillControlling)?
     /// Long-lived view model shared with the Transcribe-tab tile so the tile
     /// can render live recording state. Owned by `AppEnvironmentConfigurer`,
     /// passed in via init. Reset to `.idle` (not nilled) on flow teardown.
@@ -182,6 +183,9 @@ final class MeetingRecordingFlowCoordinator {
         },
         llmService: LLMServiceProtocol?,
         pillViewModel: MeetingRecordingPillViewModel,
+        pillControllerFactory: @escaping @MainActor (MeetingRecordingPillViewModel) -> any MeetingRecordingPillControlling = {
+            MeetingRecordingPillController(viewModel: $0)
+        },
         meetingRecordingSettlement: MeetingRecordingSettlement,
         finalizationOwnershipClaimer: any MeetingFinalizationOwnershipClaiming =
             MeetingRecordingLockFileStore(),
@@ -225,6 +229,7 @@ final class MeetingRecordingFlowCoordinator {
         self.probableCalendarSnapshotProvider = probableCalendarSnapshotProvider
         self.llmService = llmService
         self.pillViewModel = pillViewModel
+        self.pillControllerFactory = pillControllerFactory
         self.meetingTranscriptionQueue =
             meetingTranscriptionQueue
             ?? MeetingTranscriptionQueue(
@@ -746,7 +751,7 @@ final class MeetingRecordingFlowCoordinator {
             panelViewModel = panelVM
 
             if pillController == nil {
-                pillController = MeetingRecordingPillController(viewModel: vm)
+                pillController = pillControllerFactory(vm)
             }
             pillController?.onClick = { [weak self] in
                 self?.showMeetingPanel()
