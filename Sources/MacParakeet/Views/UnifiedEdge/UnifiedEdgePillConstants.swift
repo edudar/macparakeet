@@ -143,9 +143,6 @@ enum UnifiedEdgePillAnimation {
 enum UnifiedEdgePillPalette {
     static let dictationBlue = Color(red: 0.24, green: 0.58, blue: 1.0)
     static let meetingRed = Color(red: 1.0, green: 0.27, blue: 0.23)
-    /// Always-dark surface error red (matches `DesignSystem.Colors.errorRed` dark
-    /// variant) so "End now" stays legible on the dark edge capsule in Light Mode too.
-    static let confirmRed = Color(red: 0.97, green: 0.44, blue: 0.44)
 
     static let tuckedSurface = Color.black.opacity(0.86)
     static let capsuleSurface = Color.black.opacity(0.92)

@@ -115,7 +115,7 @@ struct UnifiedMerkabaIconRepresentable: NSViewRepresentable {
     @Bindable var meetingViewModel: MeetingRecordingPillViewModel
     let revision: Int
     let isIdleDock: Bool
-    let onBindLiveGlow: (@escaping (Float) -> Void) -> Void
+    var onBindLiveGlow: ((@escaping (Float) -> Void) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -133,8 +133,10 @@ struct UnifiedMerkabaIconRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> MerkabaPillIconView {
         let view = MerkabaPillIconView()
         view.configure(showStem: !isIdleDock)
-        onBindLiveGlow { [weak view] level in
-            view?.setLiveGlow(level: level)
+        if !isIdleDock {
+            onBindLiveGlow? { [weak view] level in
+                view?.setLiveGlow(level: level)
+            }
         }
         applyState(to: view, coordinator: context.coordinator)
         return view
@@ -142,8 +144,10 @@ struct UnifiedMerkabaIconRepresentable: NSViewRepresentable {
 
     func updateNSView(_ nsView: MerkabaPillIconView, context: Context) {
         _ = revision
-        onBindLiveGlow { [weak nsView] level in
-            nsView?.setLiveGlow(level: level)
+        if !isIdleDock {
+            onBindLiveGlow? { [weak nsView] level in
+                nsView?.setLiveGlow(level: level)
+            }
         }
         applyState(to: nsView, coordinator: context.coordinator)
     }

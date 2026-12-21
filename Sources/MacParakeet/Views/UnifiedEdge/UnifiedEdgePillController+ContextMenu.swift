@@ -6,24 +6,27 @@ extension UnifiedEdgePillController {
     func showContextMenu(with event: NSEvent) {
         guard let contentView = panel?.contentView else { return }
 
-        let menu = NSMenu()
         let delegate = EdgePillMenuDelegate { [weak self] action in
             Task { @MainActor [weak self] in
                 self?.handleMenuAction(action)
             }
         }
-
-        switch viewModel.surfaceMode {
-        case .meeting:
-            addMeetingMenuItems(to: menu, target: delegate)
-        case .dictation:
-            addDictationMenuItems(to: menu, target: delegate)
-        case .idleDocked, .idleExpanded:
-            addIdleMenuItems(to: menu, target: delegate)
-        }
-
+        let menu = buildContextMenu(target: delegate)
         objc_setAssociatedObject(menu, "delegate", delegate, .OBJC_ASSOCIATION_RETAIN)
         NSMenu.popUpContextMenu(menu, with: event, for: contentView)
+    }
+
+    func buildContextMenu(target: EdgePillMenuDelegate) -> NSMenu {
+        let menu = NSMenu()
+        switch viewModel.surfaceMode {
+        case .meeting:
+            addMeetingMenuItems(to: menu, target: target)
+        case .dictation:
+            addDictationMenuItems(to: menu, target: target)
+        case .idleDocked, .idleExpanded:
+            addIdleMenuItems(to: menu, target: target)
+        }
+        return menu
     }
 
     private func addIdleMenuItems(to menu: NSMenu, target: EdgePillMenuDelegate) {
@@ -40,18 +43,43 @@ extension UnifiedEdgePillController {
     }
 
     private func addDictationMenuItems(to menu: NSMenu, target: EdgePillMenuDelegate) {
-        menu.addItem(makeMenuItem(title: "Stop & Paste", symbol: "stop.fill", actionKey: "stopDictation", target: target))
-        menu.addItem(makeMenuItem(title: "Cancel Dictation", symbol: "xmark.circle", actionKey: "cancelDictation", target: target))
-        menu.addItem(.separator())
+        switch viewModel.dictationViewModel?.state {
+        case .recording:
+            menu.addItem(makeMenuItem(title: "Stop & Paste", symbol: "stop.fill", actionKey: "stopDictation", target: target))
+            menu.addItem(makeMenuItem(title: "Cancel Dictation", symbol: "xmark.circle", actionKey: "cancelDictation", target: target))
+            menu.addItem(.separator())
+        case .cancelled:
+            menu.addItem(makeMenuItem(title: "Undo Cancel", symbol: "arrow.uturn.backward", actionKey: "undoDictation", target: target))
+            menu.addItem(.separator())
+        case .error:
+            menu.addItem(makeMenuItem(title: "Dismiss", symbol: "xmark", actionKey: "dismissDictation", target: target))
+            menu.addItem(.separator())
+        case .ready, .processing, .formatting, .success, .noSpeech, nil:
+            break
+        }
         menu.addItem(makeMenuItem(title: "Open MacParakeet", symbol: "bird", actionKey: "openApp", target: target))
     }
 
     private func addMeetingMenuItems(to menu: NSMenu, target: EdgePillMenuDelegate) {
         let vm = viewModel.meetingViewModel
         let isPaused = vm.isPaused
-        let headerTitle = vm.state == .starting
-            ? "Starting audio capture…"
-            : (isPaused ? "Paused — \(vm.formattedElapsed)" : "Listening — \(vm.formattedElapsed)")
+        let headerTitle: String
+        switch vm.state {
+        case .starting:
+            headerTitle = "Starting audio capture…"
+        case .recording:
+            headerTitle = "Listening — \(vm.formattedElapsed)"
+        case .paused:
+            headerTitle = "Paused — \(vm.formattedElapsed)"
+        case .completing, .transcribing:
+            headerTitle = "Transcribing meeting"
+        case .completed:
+            headerTitle = "Saved to Library"
+        case .error:
+            headerTitle = "Recording interrupted"
+        case .idle:
+            headerTitle = "MacParakeet"
+        }
         let header = NSMenuItem(title: headerTitle, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
@@ -76,7 +104,7 @@ extension UnifiedEdgePillController {
             )
             menu.addItem(discard)
         } else {
-            menu.addItem(makeMenuItem(title: "Open MacParakeet", symbol: "bird", actionKey: "openApp", target: target))
+            menu.addItem(makeMenuItem(title: "Open MacParakeet", symbol: "bird", actionKey: "openMeetingApp", target: target))
         }
     }
 
@@ -112,12 +140,18 @@ extension UnifiedEdgePillController {
             viewModel.dictationViewModel?.onStop?()
         case "cancelDictation":
             viewModel.dictationViewModel?.onCancel?()
+        case "undoDictation":
+            viewModel.dictationViewModel?.onUndo?()
+        case "dismissDictation":
+            viewModel.dictationViewModel?.onDismiss?()
         case "pauseMeeting":
             viewModel.onPauseToggleMeeting?()
         case "stopMeeting":
             viewModel.onStopMeeting?()
         case "openMeetingPanel":
             viewModel.onOpenMeetingPanel?()
+        case "openMeetingApp":
+            (viewModel.onOpenMeetingApp ?? viewModel.onOpenMainWindow)?()
         case "cancelMeeting":
             viewModel.onCancelMeeting?()
         case "openApp":

@@ -63,6 +63,11 @@ struct DictationEdgeContentView: View {
 
                 if !viewModel.liveTranscript.isEmpty {
                     DictationEdgeLiveTranscriptView(transcript: viewModel.liveTranscript)
+                } else if viewModel.sessionKind == .command {
+                    Text(viewModel.commandPromptText)
+                        .font(.system(size: UnifiedEdgePillMetrics.statusFontSize))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
                 }
 
             case .processing:
@@ -127,6 +132,8 @@ struct DictationEdgeContentView: View {
                             .foregroundStyle(.white.opacity(0.75))
                     }
                     .buttonStyle(.plain)
+                    .help("Dismiss")
+                    .accessibilityLabel("Dismiss error")
                 }
             }
         }

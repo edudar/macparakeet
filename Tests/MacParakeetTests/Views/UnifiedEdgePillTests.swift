@@ -365,4 +365,157 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertTrue(controller.wantsPersistentVisibility)
         XCTAssertFalse(controller.isTemporarilyHiddenForQuit)
     }
+
+    func testCrossMonitorDragRebasesGrabOffsetWithoutJumpingBack() {
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: MeetingRecordingPillViewModel(),
+            defaults: makeIsolatedDefaults()
+        )
+        let display1 = NSRect(x: 0, y: 0, width: 1728, height: 1117)
+        let display2 = NSRect(x: 1728, y: 200, width: 2560, height: 1440)
+        controller.currentScreenFrame = display1
+
+        controller.handleDragBegan(grabOffsetY: 20)
+        let origin1 = controller.computeDragOrigin(
+            mouseScreenLocation: NSPoint(x: 1700, y: 520),
+            targetScreenFrame: display1,
+            targetVisibleFrame: display1
+        )
+        XCTAssertEqual(origin1.y, 500, accuracy: 0.001)
+
+        // First move onto display 2 re-centers around cursor vertically.
+        let origin2First = controller.computeDragOrigin(
+            mouseScreenLocation: NSPoint(x: 2000, y: 900),
+            targetScreenFrame: display2,
+            targetVisibleFrame: display2
+        )
+        let expectedCenteredY = 900 - UnifiedEdgePillMetrics.panelHeight / 2
+        XCTAssertEqual(origin2First.y, expectedCenteredY, accuracy: 0.001)
+        XCTAssertEqual(origin2First.x + UnifiedEdgePillMetrics.panelWidth, display2.maxX, accuracy: 0.001)
+
+        // Second move on display 2 must continue smoothly from the rebased offset,
+        // not jump back using display 1's grab offset.
+        let origin2Second = controller.computeDragOrigin(
+            mouseScreenLocation: NSPoint(x: 2000, y: 910),
+            targetScreenFrame: display2,
+            targetVisibleFrame: display2
+        )
+        XCTAssertEqual(origin2Second.y, expectedCenteredY + 10, accuracy: 0.001)
+    }
+
+    func testDragEndClearsHoverWhenPointerReleasedOutsideHitRect() {
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: MeetingRecordingPillViewModel(),
+            defaults: makeIsolatedDefaults()
+        )
+        controller.viewModel.isHovered = true
+        controller.handleDragBegan()
+        XCTAssertTrue(controller.viewModel.isDragging)
+
+        controller.viewModel.isDragging = false
+        controller.syncHoverAfterDrag(isPointerInsideHitRect: false)
+        XCTAssertFalse(controller.viewModel.isHovered)
+        XCTAssertEqual(controller.viewModel.surfaceMode, .idleDocked)
+
+        controller.viewModel.isHovered = true
+        controller.syncHoverAfterDrag(isPointerInsideHitRect: true)
+        XCTAssertTrue(controller.viewModel.isHovered)
+    }
+
+    func testMeetingFaceMountedTracksSlideOutAndAdapterKeepsOnClickDistinctFromOnOpenApp() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let adapter = controller.makeMeetingPillAdapter()
+
+        var panelClicks = 0
+        var appOpens = 0
+        adapter.onClick = { panelClicks += 1 }
+        adapter.onOpenApp = { appOpens += 1 }
+
+        controller.viewModel.onOpenMeetingPanel?()
+        controller.viewModel.onOpenMeetingApp?()
+        XCTAssertEqual(panelClicks, 1)
+        XCTAssertEqual(appOpens, 1)
+
+        meetingVM.state = .recording
+        adapter.show()
+        XCTAssertFalse(controller.viewModel.isMeetingFaceMounted)
+
+        controller.viewModel.isHovered = true
+        XCTAssertTrue(controller.viewModel.isMeetingFaceMounted)
+    }
+
+    func testActionableDictationStatesAutoSlideOutWithoutHover() {
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: MeetingRecordingPillViewModel(),
+            defaults: makeIsolatedDefaults()
+        )
+        let dictationVM = DictationOverlayViewModel()
+        let adapter = controller.makeDictationOverlayAdapter(for: dictationVM)
+
+        dictationVM.state = .recording
+        adapter.show()
+        XCTAssertFalse(controller.viewModel.isSlidOut)
+
+        dictationVM.state = .cancelled(timeRemaining: 5)
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+
+        dictationVM.state = .error("Microphone unavailable")
+        XCTAssertTrue(controller.viewModel.isSlidOut)
+
+        dictationVM.state = .processing
+        XCTAssertFalse(controller.viewModel.isSlidOut)
+    }
+
+    func testContextMenusReflectCurrentMeetingAndDictationStates() {
+        let meetingVM = MeetingRecordingPillViewModel()
+        let controller = UnifiedEdgePillController(
+            meetingViewModel: meetingVM,
+            defaults: makeIsolatedDefaults()
+        )
+        let delegate = EdgePillMenuDelegate { _ in }
+
+        let meetingAdapter = controller.makeMeetingPillAdapter()
+        meetingVM.state = .transcribing
+        meetingAdapter.show()
+        let transcribingTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertEqual(transcribingTitles.first, "Transcribing meeting")
+        XCTAssertFalse(transcribingTitles.contains("End & Transcribe"))
+        XCTAssertFalse(transcribingTitles.contains("Discard Recording"))
+
+        meetingVM.state = .completed
+        let completedTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertEqual(completedTitles.first, "Saved to Library")
+
+        meetingVM.state = .error("Interrupted")
+        let errorTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertEqual(errorTitles.first, "Recording interrupted")
+
+        meetingAdapter.hide()
+        meetingVM.state = .idle
+
+        let dictationVM = DictationOverlayViewModel()
+        let dictationAdapter = controller.makeDictationOverlayAdapter(for: dictationVM)
+        dictationVM.state = .recording
+        dictationAdapter.show()
+        let recordingDictationTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertTrue(recordingDictationTitles.contains("Stop & Paste"))
+        XCTAssertTrue(recordingDictationTitles.contains("Cancel Dictation"))
+
+        dictationVM.state = .processing
+        let processingDictationTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertFalse(processingDictationTitles.contains("Stop & Paste"))
+        XCTAssertFalse(processingDictationTitles.contains("Cancel Dictation"))
+
+        dictationVM.state = .cancelled(timeRemaining: 4)
+        let cancelledDictationTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertTrue(cancelledDictationTitles.contains("Undo Cancel"))
+
+        dictationVM.state = .error("Failed")
+        let errorDictationTitles = controller.buildContextMenu(target: delegate).items.map(\.title)
+        XCTAssertTrue(errorDictationTitles.contains("Dismiss"))
+    }
 }

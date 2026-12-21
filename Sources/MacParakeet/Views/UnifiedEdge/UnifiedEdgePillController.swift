@@ -19,6 +19,7 @@ final class UnifiedEdgePillController {
 
     var panel: ClickableEdgePanel?
     private var hostingView: NSHostingView<UnifiedEdgePillView>?
+    weak var hoverTrackingView: EdgePillHoverTrackingView?
     private var screenParametersObserver: NSObjectProtocol?
     private var activeAppObserver: NSObjectProtocol?
     private var globalMouseMonitor: Any?
@@ -31,12 +32,19 @@ final class UnifiedEdgePillController {
     var currentScreenFrame: NSRect?
     /// Normalized vertical position along the active monitor's visible height (0 = bottom, 1 = top).
     var verticalFraction: CGFloat
+    /// Vertical offset from panel origin to cursor captured when a drag starts
+    /// (re-centered when crossing onto another display).
+    var dragGrabOffsetY: CGFloat = UnifiedEdgePillMetrics.panelHeight / 2
 
     /// Testable hook for verifying `resignKeyWindow()` forwarding.
     var testHook_resignKeyWindowCount = 0
 
     var isPanelVisible: Bool {
         panel?.isVisible ?? false
+    }
+
+    var isMeetingFaceVisible: Bool {
+        isPanelVisible && viewModel.isMeetingFaceMounted
     }
 
     init(
@@ -199,17 +207,18 @@ final class UnifiedEdgePillController {
             backing: .buffered,
             defer: false
         )
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = container
-        panel.onDragBegan = { [weak self] in
-            self?.handleDragBegan()
+        panel.onDragBegan = { [weak self] grabOffsetY in
+            self?.handleDragBegan(grabOffsetY: grabOffsetY)
         }
-        panel.onDragMoved = { [weak self] mouseLocation, deltaY, startOriginY in
-            self?.handleDragMoved(mouseScreenLocation: mouseLocation, deltaY: deltaY, startOriginY: startOriginY)
+        panel.onDragMoved = { [weak self] mouseLocation in
+            self?.handleDragMoved(mouseScreenLocation: mouseLocation)
         }
         panel.onDragEnded = { [weak self] in
             self?.handleDragEnded()
@@ -217,6 +226,7 @@ final class UnifiedEdgePillController {
 
         self.panel = panel
         self.hostingView = hosting
+        self.hoverTrackingView = tracker
         reposition()
         installObserversIfNeeded()
         panel.orderFront(nil)
@@ -231,13 +241,11 @@ final class UnifiedEdgePillController {
             NSWorkspace.shared.notificationCenter.removeObserver(activeAppObserver)
             self.activeAppObserver = nil
         }
-        if let globalMouseMonitor {
-            NSEvent.removeMonitor(globalMouseMonitor)
-            self.globalMouseMonitor = nil
-        }
+        removeGlobalMouseMonitor()
         panel?.orderOut(nil)
         panel = nil
         hostingView = nil
+        hoverTrackingView = nil
         currentScreenFrame = nil
     }
 
@@ -249,6 +257,7 @@ final class UnifiedEdgePillController {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
+                    self?.updateGlobalMouseMonitorForCurrentScreens()
                     self?.reposition()
                 }
             }
@@ -266,15 +275,35 @@ final class UnifiedEdgePillController {
             }
         }
 
-        if globalMouseMonitor == nil {
-            globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
-                matching: [.mouseMoved, .leftMouseDown]
-            ) { [weak self] event in
-                let immediate = event.type == .leftMouseDown
+        updateGlobalMouseMonitorForCurrentScreens()
+    }
+
+    private func updateGlobalMouseMonitorForCurrentScreens() {
+        guard NSScreen.screens.count > 1 else {
+            removeGlobalMouseMonitor()
+            return
+        }
+        guard globalMouseMonitor == nil else { return }
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDown]
+        ) { [weak self] event in
+            let immediate = event.type == .leftMouseDown
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.followActiveMonitorIfNeeded(immediate: immediate)
+                }
+            } else {
                 Task { @MainActor [weak self] in
                     self?.followActiveMonitorIfNeeded(immediate: immediate)
                 }
             }
+        }
+    }
+
+    private func removeGlobalMouseMonitor() {
+        if let globalMouseMonitor {
+            NSEvent.removeMonitor(globalMouseMonitor)
+            self.globalMouseMonitor = nil
         }
     }
 }

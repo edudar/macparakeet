@@ -376,6 +376,7 @@ final class AppEnvironmentConfigurer {
             },
             shouldSuppressIdlePill: { [weak settingsViewModel] in
                 (settingsViewModel?.floatingPillStyle ?? .standard) == .unified
+                    || coordinatorRefs.meeting?.isMeetingRecordingActive == true
             },
             // Gate every dictation start (hotkey *and* idle-pill click) while
             // onboarding is up, except for the practice box once the model is

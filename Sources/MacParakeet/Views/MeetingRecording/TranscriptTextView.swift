@@ -7,7 +7,7 @@ import SwiftUI
 /// Supports drag-selection across the entire transcript with colored speaker headers.
 /// Uses incremental suffix updates so live transcript changes don't rebuild the full document.
 struct TranscriptTextView: NSViewRepresentable {
-    private static let fallbackLayoutSize = CGSize(width: 360, height: 160)
+    private nonisolated static let fallbackLayoutSize = CGSize(width: 360, height: 160)
     static let bodyFontSize: CGFloat = 14
     static let bodyLineSpacing: CGFloat = 4
 

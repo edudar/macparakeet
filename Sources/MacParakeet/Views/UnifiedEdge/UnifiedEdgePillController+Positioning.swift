@@ -95,40 +95,65 @@ extension UnifiedEdgePillController {
 
     // MARK: - Vertical Dragging & Hover
 
-    func handleDragBegan() {
+    func handleDragBegan(grabOffsetY: CGFloat = UnifiedEdgePillMetrics.panelHeight / 2) {
         cancelPendingInteractionTasks()
+        dragGrabOffsetY = grabOffsetY
         viewModel.isDragging = true
     }
 
-    func handleDragMoved(mouseScreenLocation: NSPoint, deltaY: CGFloat, startOriginY: CGFloat) {
+    func handleDragMoved(mouseScreenLocation: NSPoint) {
         guard let panel else { return }
         // Allow snapping to another monitor's right edge if dragged across displays.
         let targetScreen = NSScreen.screens.first { $0.frame.contains(mouseScreenLocation) }
             ?? preferredActiveScreen()
         guard let screen = targetScreen else { return }
 
-        let visibleFrame = screen.visibleFrame
-        let minY = visibleFrame.minY + UnifiedEdgePillMetrics.verticalScreenMargin
+        let origin = computeDragOrigin(
+            mouseScreenLocation: mouseScreenLocation,
+            targetScreenFrame: screen.frame,
+            targetVisibleFrame: screen.visibleFrame
+        )
+        panel.setFrameOrigin(origin)
+    }
+
+    func computeDragOrigin(
+        mouseScreenLocation: NSPoint,
+        targetScreenFrame: NSRect,
+        targetVisibleFrame: NSRect
+    ) -> NSPoint {
+        let minY = targetVisibleFrame.minY + UnifiedEdgePillMetrics.verticalScreenMargin
         let maxY = max(
             minY,
-            visibleFrame.maxY - UnifiedEdgePillMetrics.panelHeight - UnifiedEdgePillMetrics.verticalScreenMargin
+            targetVisibleFrame.maxY - UnifiedEdgePillMetrics.panelHeight - UnifiedEdgePillMetrics.verticalScreenMargin
         )
-        let candidateY: CGFloat
-        if currentScreenFrame == screen.frame {
-            candidateY = min(max(startOriginY + deltaY, minY), maxY)
-        } else {
-            // Re-center around the cursor vertically when crossing onto a new display.
-            candidateY = min(max(mouseScreenLocation.y - UnifiedEdgePillMetrics.panelHeight / 2, minY), maxY)
+        if currentScreenFrame != targetScreenFrame {
+            // Re-center around the cursor vertically when crossing onto a new display
+            // and keep that rebased grab offset for subsequent moves on that display.
+            dragGrabOffsetY = UnifiedEdgePillMetrics.panelHeight / 2
+            currentScreenFrame = targetScreenFrame
         }
-
-        currentScreenFrame = screen.frame
-        verticalFraction = Self.verticalFraction(forOriginY: candidateY, in: visibleFrame)
-        panel.setFrameOrigin(NSPoint(x: visibleFrame.maxX - UnifiedEdgePillMetrics.panelWidth, y: candidateY))
+        let candidateY = min(max(mouseScreenLocation.y - dragGrabOffsetY, minY), maxY)
+        verticalFraction = Self.verticalFraction(forOriginY: candidateY, in: targetVisibleFrame)
+        return NSPoint(
+            x: targetVisibleFrame.maxX - UnifiedEdgePillMetrics.panelWidth,
+            y: candidateY
+        )
     }
 
     func handleDragEnded() {
         viewModel.isDragging = false
         defaults.set(Double(verticalFraction), forKey: Self.verticalFractionDefaultsKey)
+        if let panel {
+            let localPoint = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+            syncHoverAfterDrag(isPointerInsideHitRect: currentActiveHitRect().contains(localPoint))
+        }
+    }
+
+    func syncHoverAfterDrag(isPointerInsideHitRect: Bool) {
+        hoverTrackingView?.syncHoverState(isInside: isPointerInsideHitRect)
+        if !isPointerInsideHitRect {
+            viewModel.isHovered = false
+        }
     }
 
     func handleHoverChanged(_ hovering: Bool) {

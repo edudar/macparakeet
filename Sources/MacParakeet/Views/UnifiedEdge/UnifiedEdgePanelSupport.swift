@@ -9,8 +9,8 @@ final class ClickableEdgePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    var onDragBegan: (() -> Void)?
-    var onDragMoved: ((_ mouseScreenLocation: NSPoint, _ deltaY: CGFloat, _ startOriginY: CGFloat) -> Void)?
+    var onDragBegan: ((_ grabOffsetY: CGFloat) -> Void)?
+    var onDragMoved: ((_ mouseScreenLocation: NSPoint) -> Void)?
     var onDragEnded: (() -> Void)?
 
     private var dragStartMouseLocation: NSPoint?
@@ -35,10 +35,25 @@ final class ClickableEdgePanel: NSPanel {
             let deltaX = currentMouse.x - startMouse.x
             if !isDragging, hypot(deltaX, deltaY) > UnifiedEdgePillMetrics.dragThresholdPoints {
                 isDragging = true
-                onDragBegan?()
+                // Release any SwiftUI button press outside the panel bounds so buttons
+                // don't stay visually stuck pressed after a drag swallows mouseUp.
+                if let cancelEvent = NSEvent.mouseEvent(
+                    with: .leftMouseUp,
+                    location: NSPoint(x: -1000, y: -1000),
+                    modifierFlags: event.modifierFlags,
+                    timestamp: event.timestamp,
+                    windowNumber: windowNumber,
+                    context: nil,
+                    eventNumber: event.eventNumber,
+                    clickCount: 1,
+                    pressure: 0
+                ) {
+                    super.sendEvent(cancelEvent)
+                }
+                onDragBegan?(startMouse.y - dragStartOriginY)
             }
             if isDragging {
-                onDragMoved?(currentMouse, deltaY, dragStartOriginY)
+                onDragMoved?(currentMouse)
                 return
             }
             super.sendEvent(event)
@@ -119,6 +134,10 @@ final class EdgePillHoverTrackingView: NSView {
 
     // Pass all clicks through to SwiftUI content below.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func syncHoverState(isInside: Bool) {
+        isInsideActiveRect = isInside
+    }
 
     private func updateHover(for point: NSPoint) {
         let inside = activeHitRectProvider?().contains(point) ?? false

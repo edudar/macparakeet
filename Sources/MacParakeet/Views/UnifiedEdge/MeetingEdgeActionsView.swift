@@ -48,7 +48,7 @@ struct MeetingEdgeActionsView: View {
                     } label: {
                         Text("End now")
                             .font(.system(size: UnifiedEdgePillMetrics.statusFontSize, weight: .semibold))
-                            .foregroundStyle(UnifiedEdgePillPalette.confirmRed)
+                            .foregroundStyle(DesignSystem.Colors.errorRed)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(
                                 Capsule()
@@ -57,14 +57,16 @@ struct MeetingEdgeActionsView: View {
                                         GeometryReader { geo in
                                             Capsule()
                                                 .fill(UnifiedEdgePillPalette.stopConfirmDrainFill)
-                                                .frame(width: geo.size.width * stopCountdownProgress)
+                                                .frame(
+                                                    width: geo.size.width * (reduceMotion ? 1.0 : stopCountdownProgress)
+                                                )
                                         }
                                         .clipShape(Capsule())
                                     )
                                     .overlay(
                                         Capsule()
                                             .strokeBorder(
-                                                UnifiedEdgePillPalette.confirmRed.opacity(
+                                                DesignSystem.Colors.errorRed.opacity(
                                                     UnifiedEdgePillPalette.confirmationBorderOpacity
                                                 ),
                                                 lineWidth: UnifiedEdgePillMetrics.hairlineBorderWidth
@@ -77,6 +79,13 @@ struct MeetingEdgeActionsView: View {
                     .help("End recording now")
                     .accessibilityLabel("Confirm ending recording")
                     .transition(confirmationTransition)
+                    .onAppear {
+                        stopCountdownProgress = 1.0
+                        guard !reduceMotion else { return }
+                        withAnimation(.linear(duration: UnifiedEdgePillMetrics.meetingStopConfirmDuration)) {
+                            stopCountdownProgress = 0
+                        }
+                    }
                 } else {
                     HStack(spacing: UnifiedEdgePillMetrics.meetingActionsSpacing) {
                         EdgeCircularIconButton(
@@ -137,9 +146,6 @@ struct MeetingEdgeActionsView: View {
                 )
         ) {
             confirmingStop = true
-        }
-        withAnimation(.linear(duration: UnifiedEdgePillMetrics.meetingStopConfirmDuration)) {
-            stopCountdownProgress = 0
         }
         revertStopTask?.cancel()
         revertStopTask = Task { @MainActor in

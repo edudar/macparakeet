@@ -36,6 +36,7 @@ final class UnifiedEdgePillViewModel {
     var onStartDictation: (() -> Void)?
     var onStartMeeting: (() -> Void)?
     var onOpenMeetingPanel: (() -> Void)?
+    var onOpenMeetingApp: (() -> Void)?
     var onStopMeeting: (() -> Void)?
     var onPauseToggleMeeting: (() -> Void)?
     var onCancelMeeting: (() -> Void)?
@@ -99,10 +100,29 @@ final class UnifiedEdgePillViewModel {
         }
     }
 
-    /// The pill always tucks into its slim right-edge handle when the pointer
-    /// moves away—including while dictation or meeting recording is active.
+    /// True when the meeting Merkaba icon is actually mounted in the view hierarchy
+    /// (needed so completion flourish callbacks aren't awaited while tucked away).
+    var isMeetingFaceMounted: Bool {
+        surfaceMode == .meeting && isSlidOut
+    }
+
+    /// The pill tucks into its slim right-edge handle when the pointer moves away
+    /// across idle, recording, and processing states, but stays slid out for
+    /// actionable transient dictation states (`.cancelled` Undo and `.error`) so
+    /// users can see and act on them without hovering first.
     var isSlidOut: Bool {
-        isHovered || isDragging
+        if isHovered || isDragging {
+            return true
+        }
+        if surfaceMode == .dictation, let state = dictationViewModel?.state {
+            switch state {
+            case .cancelled, .error:
+                return true
+            default:
+                return false
+            }
+        }
+        return false
     }
 
     /// Only pulse blue/red while actively recording; once Stop is pressed

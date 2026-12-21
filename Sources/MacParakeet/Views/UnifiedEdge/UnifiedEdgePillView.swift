@@ -34,6 +34,7 @@ struct UnifiedEdgePillView: View {
             edgeSurface
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .environment(\.colorScheme, .dark)
         .animation(standardAnimation, value: viewModel.surfaceMode)
         .animation(standardAnimation, value: viewModel.isSlidOut)
         .animation(standardAnimation, value: viewModel.isMeetingControlsExpanded)
@@ -225,10 +226,7 @@ struct UnifiedEdgePillView: View {
                     UnifiedMerkabaIconRepresentable(
                         meetingViewModel: viewModel.meetingViewModel,
                         revision: viewModel.meetingStateRevision,
-                        isIdleDock: true,
-                        onBindLiveGlow: { handler in
-                            viewModel.onLiveMeetingAudioLevel = handler
-                        }
+                        isIdleDock: true
                     )
                     .frame(
                         width: UnifiedEdgePillMetrics.idleMerkabaIconSize,
@@ -310,7 +308,26 @@ struct UnifiedEdgePillView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Active meeting recording")
+        .accessibilityLabel(meetingAnchorAccessibilityLabel)
+    }
+
+    private var meetingAnchorAccessibilityLabel: String {
+        switch viewModel.meetingViewModel.state {
+        case .starting:
+            return "Starting meeting recording"
+        case .recording:
+            return "Active meeting recording"
+        case .paused:
+            return "Meeting recording paused"
+        case .completing, .transcribing:
+            return "Transcribing meeting"
+        case .completed:
+            return "Meeting saved to Library"
+        case .error:
+            return "Meeting recording interrupted"
+        case .idle:
+            return "MacParakeet"
+        }
     }
 
     private func healthColor(for severity: MeetingSourceHealthSeverity) -> Color {

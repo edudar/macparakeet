@@ -54,11 +54,7 @@ private final class UnifiedMeetingPillAdapter: MeetingRecordingPillControlling {
         didSet { controller?.viewModel.onStopMeeting = onStopRecording }
     }
     var onOpenApp: (() -> Void)? {
-        didSet {
-            if let onOpenApp {
-                controller?.viewModel.onOpenMeetingPanel = onOpenApp
-            }
-        }
+        didSet { controller?.viewModel.onOpenMeetingApp = onOpenApp }
     }
     var onCancelRecording: (() -> Void)? {
         didSet { controller?.viewModel.onCancelMeeting = onCancelRecording }
@@ -68,7 +64,7 @@ private final class UnifiedMeetingPillAdapter: MeetingRecordingPillControlling {
     }
 
     var isVisible: Bool {
-        controller?.isPanelVisible ?? false
+        controller?.isMeetingFaceVisible ?? false
     }
 
     init(controller: UnifiedEdgePillController) {
