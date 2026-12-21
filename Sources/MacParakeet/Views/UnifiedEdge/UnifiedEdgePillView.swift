@@ -86,6 +86,19 @@ final class UnifiedEdgePillViewModel {
         }
     }
 
+    /// True when the meeting tab container should be compact height (52pt).
+    /// Flips immediately on `.completing` so the tab shrinks smoothly in sync
+    /// with the collapsing flower and retracting stem rather than waiting for
+    /// `.transcribing`.
+    var isCompactMeetingContainer: Bool {
+        switch meetingViewModel.state {
+        case .completing, .transcribing, .completed, .idle, .error:
+            return true
+        case .starting, .recording, .paused:
+            return false
+        }
+    }
+
     /// The pill always tucks into its slim right-edge handle when the pointer
     /// moves away—including while dictation or meeting recording is active.
     var isSlidOut: Bool {
@@ -121,6 +134,13 @@ struct UnifiedEdgePillView: View {
     @Bindable var viewModel: UnifiedEdgePillViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var meetingContainerAnimation: Animation {
+        if viewModel.meetingViewModel.state == .completing {
+            return reduceMotion ? .easeInOut(duration: 0.4) : .easeInOut(duration: 0.85)
+        }
+        return reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85)
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -134,6 +154,14 @@ struct UnifiedEdgePillView: View {
         .animation(
             reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85),
             value: viewModel.isSlidOut
+        )
+        .animation(
+            reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85),
+            value: viewModel.isMeetingControlsExpanded
+        )
+        .animation(
+            meetingContainerAnimation,
+            value: viewModel.isCompactMeetingContainer
         )
         .animation(
             reduceMotion ? .easeOut(duration: 0.14) : .spring(response: 0.24, dampingFraction: 0.85),
@@ -226,7 +254,7 @@ struct UnifiedEdgePillView: View {
                 meetingAnchorColumn
                 EdgeHandleAccentBar(
                     appearance: viewModel.handleAppearance,
-                    height: viewModel.isCompactMeetingMark ? 24 : 28
+                    height: viewModel.isCompactMeetingContainer ? 24 : 28
                 )
                 .padding(.trailing, 5)
             } else {
@@ -329,7 +357,8 @@ struct UnifiedEdgePillView: View {
     // MARK: - Meeting Anchor Column (Signature Merkaba Pill)
 
     private var meetingAnchorColumn: some View {
-        let isCompact = viewModel.isCompactMeetingMark
+        let isCompactMark = viewModel.isCompactMeetingMark
+        let isCompactContainer = viewModel.isCompactMeetingContainer
         return Button {
             viewModel.onOpenMeetingPanel?()
         } label: {
@@ -342,7 +371,8 @@ struct UnifiedEdgePillView: View {
                         viewModel.onLiveMeetingAudioLevel = handler
                     }
                 )
-                .frame(width: isCompact ? 36 : 30, height: isCompact ? 36 : 74)
+                .frame(width: isCompactMark ? 36 : 30, height: isCompactMark ? 36 : 74)
+                .padding(.top, isCompactMark ? 0 : 6)
 
                 if let warning = viewModel.meetingViewModel.mirroredVisibleSourceHealthWarning {
                     Image(systemName: warning.symbolName)
@@ -356,7 +386,11 @@ struct UnifiedEdgePillView: View {
                         .offset(x: 2, y: 2)
                 }
             }
-            .frame(width: 52, height: isCompact ? 52 : 86)
+            .frame(
+                width: 52,
+                height: isCompactContainer ? 52 : 86,
+                alignment: isCompactMark ? .center : .top
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -598,7 +598,7 @@ final class UnifiedEdgePillController {
                 if viewModel.isMeetingControlsExpanded {
                     width = 216
                     height = 104
-                } else if viewModel.isCompactMeetingMark {
+                } else if viewModel.isCompactMeetingContainer {
                     width = 68
                     height = 64
                 } else {

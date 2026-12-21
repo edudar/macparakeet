@@ -155,6 +155,7 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertEqual(controller.viewModel.surfaceMode, .meeting)
         XCTAssertEqual(controller.viewModel.handleAppearance, .meetingPulsingRed)
         XCTAssertFalse(controller.viewModel.isCompactMeetingMark)
+        XCTAssertFalse(controller.viewModel.isCompactMeetingContainer)
         // Tucked away when not hovered, even while a meeting is recording.
         XCTAssertFalse(controller.viewModel.isSlidOut)
         XCTAssertFalse(controller.viewModel.isMeetingControlsExpanded)
@@ -173,12 +174,20 @@ final class UnifiedEdgePillTests: XCTestCase {
         XCTAssertEqual(controller.viewModel.meetingStateRevision, revisionBefore + 1)
 
         // Pressing stop transitions into completing/transcribing/completed:
-        // stops pulsing red and shrinks to the compact centered animation tab.
+        // stops pulsing red and shrinks the container immediately in sync with
+        // the collapsing flower while keeping the stemmed mark for the collapse.
         meetingVM.state = .completing
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
+        XCTAssertFalse(controller.viewModel.isMeetingControlsExpanded)
+        XCTAssertFalse(controller.viewModel.isCompactMeetingMark)
+        XCTAssertTrue(controller.viewModel.isCompactMeetingContainer)
+        XCTAssertEqual(controller.currentActiveHitRect().width, 68)
+        XCTAssertEqual(controller.currentActiveHitRect().height, 64)
+
         meetingVM.state = .transcribing
         XCTAssertEqual(controller.viewModel.handleAppearance, .idleOrange)
         XCTAssertTrue(controller.viewModel.isCompactMeetingMark)
+        XCTAssertTrue(controller.viewModel.isCompactMeetingContainer)
         XCTAssertEqual(controller.currentActiveHitRect().width, 68)
         XCTAssertEqual(controller.currentActiveHitRect().height, 64)
 

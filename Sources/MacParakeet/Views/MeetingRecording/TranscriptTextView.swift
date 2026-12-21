@@ -8,6 +8,8 @@ import SwiftUI
 /// Uses incremental suffix updates so live transcript changes don't rebuild the full document.
 struct TranscriptTextView: NSViewRepresentable {
     private static let fallbackLayoutSize = CGSize(width: 360, height: 160)
+    static let bodyFontSize: CGFloat = 14
+    static let bodyLineSpacing: CGFloat = 4
 
     let lines: [MeetingRecordingPreviewLine]
     let autoScroll: Bool
@@ -28,13 +30,31 @@ struct TranscriptTextView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let textView = NSTextView()
+        let (scrollView, textView) = Self.makeScrollView(initialSize: Self.fallbackLayoutSize)
+        context.coordinator.textView = textView
+        context.coordinator.scrollView = scrollView
+        return scrollView
+    }
+
+    private static func makeScrollView(
+        initialSize: CGSize
+    ) -> (TranscriptScrollView, NSTextView) {
+        let scrollView = TranscriptScrollView(
+            frame: NSRect(origin: .zero, size: initialSize)
+        )
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.backgroundColor = .clear
+        scrollView.scrollerStyle = .overlay
+
+        let textView = NSTextView(frame: NSRect(origin: .zero, size: scrollView.contentSize))
         textView.isEditable = false
         textView.isSelectable = true
         textView.isRichText = true
         textView.backgroundColor = .clear
         textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: 16, height: 8)
+        textView.textContainerInset = NSSize(width: 16, height: 12)
         textView.isAutomaticLinkDetectionEnabled = false
         textView.isAutomaticDataDetectionEnabled = false
         textView.textContainer?.lineFragmentPadding = 0
@@ -47,32 +67,18 @@ struct TranscriptTextView: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
-        textView.textContainer?.containerSize = NSSize(
-            width: Self.fallbackLayoutSize.width,
-            height: CGFloat.greatestFiniteMagnitude
-        )
-        textView.frame = NSRect(
-            x: 0,
-            y: 0,
-            width: Self.fallbackLayoutSize.width,
-            height: Self.fallbackLayoutSize.height
-        )
 
-        let scrollView = NSScrollView()
         scrollView.documentView = textView
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
-        scrollView.drawsBackground = false
-        scrollView.backgroundColor = .clear
-        scrollView.scrollerStyle = .overlay
+        scrollView.syncDocumentWidth()
 
-        context.coordinator.textView = textView
-        context.coordinator.scrollView = scrollView
-
-        return scrollView
+        return (scrollView, textView)
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        if let transcriptScrollView = scrollView as? TranscriptScrollView {
+            transcriptScrollView.syncDocumentWidth()
+        }
+
         guard let textView = scrollView.documentView as? NSTextView,
               let storage = textView.textStorage else { return }
 
@@ -125,6 +131,46 @@ struct TranscriptTextView: NSViewRepresentable {
         var lastAutoScroll: Bool = true
     }
 
+    /// Keeps the embedded `NSTextView` and its `NSTextContainer` locked to the
+    /// visible `contentSize.width`. Without this, seeding a non-zero document
+    /// width inside an initially zero-sized `NSScrollView` causes AppKit's
+    /// `.width` autoresizing delta to blow up the text view wider than the
+    /// panel and clip lines at the right edge.
+    final class TranscriptScrollView: NSScrollView {
+        override func layout() {
+            super.layout()
+            syncDocumentWidth()
+        }
+
+        func syncDocumentWidth() {
+            guard let textView = documentView as? NSTextView else { return }
+            let targetWidth = contentSize.width
+            guard targetWidth > 0 else { return }
+
+            var didChangeWidth = false
+            if abs(textView.frame.width - targetWidth) > 0.5 {
+                textView.frame.size.width = targetWidth
+                didChangeWidth = true
+            }
+
+            if let textContainer = textView.textContainer {
+                let insetWidth = textView.textContainerInset.width * 2
+                let containerWidth = max(1, targetWidth - insetWidth)
+                if abs(textContainer.containerSize.width - containerWidth) > 0.5 {
+                    textContainer.containerSize = NSSize(
+                        width: containerWidth,
+                        height: CGFloat.greatestFiniteMagnitude
+                    )
+                    didChangeWidth = true
+                }
+                if didChangeWidth {
+                    textView.layoutManager?.ensureLayout(for: textContainer)
+                    textView.sizeToFit()
+                }
+            }
+        }
+    }
+
     private struct RenderedSlice {
         let attributedString: NSAttributedString
         let lineRanges: [NSRange]
@@ -144,14 +190,7 @@ struct TranscriptTextView: NSViewRepresentable {
         var previousSource = previousSource
         var isFirstLine = isFirstInDocument
 
-        let bodyFontSize: CGFloat = 14
-        let bodyFont = NSFont.systemFont(ofSize: bodyFontSize, weight: .regular)
-        let serifFont: NSFont = {
-            let descriptor = NSFontDescriptor.preferredFontDescriptor(forTextStyle: .body)
-                .withDesign(.serif) ?? NSFontDescriptor.preferredFontDescriptor(forTextStyle: .body)
-            return NSFont(descriptor: descriptor, size: bodyFontSize) ?? bodyFont
-        }()
-
+        let bodyFont = NSFont.systemFont(ofSize: Self.bodyFontSize, weight: .regular)
         let speakerFont = NSFont.systemFont(ofSize: 11, weight: .medium)
         let dotFont = NSFont.systemFont(ofSize: 10, weight: .medium)
         let timestampFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
@@ -168,7 +207,7 @@ struct TranscriptTextView: NSViewRepresentable {
                 let headerPara = NSMutableParagraphStyle()
                 headerPara.lineSpacing = 2
                 headerPara.paragraphSpacingBefore = globalIndex > 0 ? 10 : 0
-                headerPara.paragraphSpacing = 2
+                headerPara.paragraphSpacing = 3
 
                 let color = nsColor(for: line.source)
 
@@ -196,13 +235,13 @@ struct TranscriptTextView: NSViewRepresentable {
             }
 
             let textPara = NSMutableParagraphStyle()
-            textPara.lineSpacing = 2
+            textPara.lineSpacing = Self.bodyLineSpacing
             textPara.paragraphSpacing = 8
             textPara.firstLineHeadIndent = 11
             textPara.headIndent = 11
 
             let text = NSAttributedString(string: "\(line.text)\n", attributes: [
-                .font: serifFont,
+                .font: bodyFont,
                 .foregroundColor: textColor,
                 .paragraphStyle: textPara,
             ])
@@ -256,6 +295,11 @@ extension TranscriptTextView {
             previousSource: previousSource,
             isFirstInDocument: isFirstInDocument
         ).attributedString
+    }
+
+    @MainActor
+    static func makeScrollViewForTesting(initialSize: CGSize = fallbackLayoutSize) -> NSScrollView {
+        makeScrollView(initialSize: initialSize).0
     }
 }
 #endif
